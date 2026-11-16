@@ -1,0 +1,197 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@custom-variant dark (&:is(.dark *));
+
+/* =========================================================================
+   DESIGN TOKENS — "Modern Campus Official"
+   Use these as Tailwind classes, e.g. bg-navy, text-ocean, bg-gold,
+   text-slate, bg-surface, text-approved, bg-pending/10 ...
+   Rules: gold = primary buttons & small accents ONLY (never text on white).
+          Status colors = status only, always with an icon + text.
+   ========================================================================= */
+@theme {
+  /* Brand */
+  --color-navy: #0b3a4f;      /* header, headings, sidebar, banners */
+  --color-navy-dark: #082c3c; /* hover on navy */
+  --color-ocean: #1f6fa8;     /* links, highlighted words, gradients */
+  --color-gold: #f5b942;      /* primary buttons + tiny accents */
+  --color-gold-dark: #e0a52e; /* hover on gold */
+
+  /* Neutrals */
+  --color-surface: #f7f8fa;   /* off-white section background */
+  --color-ink: #0f1b2d;       /* main text */
+  --color-slate: #5b6b7c;     /* secondary text */
+  --color-line: #e3e8ee;      /* thin borders */
+  --color-ocean-tint: #f0f6fb; /* open FAQ row, soft blue panels */
+  --color-danger-tint: #fdf1f1;/* "The Problem" cards */
+  --color-gold-ink: #8a5d06;  /* icons drawn on a gold tint (readable gold) */
+
+  /* Status (fixed) */
+  --color-approved: #22c55e;
+  --color-pending: #f59e0b;
+  --color-rejected: #ef4444;
+  --color-completed: #3b82f6;
+
+  /* Shape & depth */
+  --shadow-soft: 0 1px 2px rgb(15 27 45 / 0.04), 0 4px 16px rgb(15 27 45 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(15 27 45 / 0.05), 0 12px 32px rgb(15 27 45 / 0.10);
+
+  /* Motion: 150–250ms */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* shadcn/ui reads these names — mapped to our brand */
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.5);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 2.5);
+}
+
+:root {
+  --radius: 1rem; /* 16px cards */
+
+  --background: #ffffff;
+  --foreground: #0f1b2d;
+  --card: #ffffff;
+  --card-foreground: #0f1b2d;
+  --popover: #ffffff;
+  --popover-foreground: #0f1b2d;
+  --primary: #0b3a4f;            /* navy-teal */
+  --primary-foreground: #ffffff;
+  --secondary: #f7f8fa;
+  --secondary-foreground: #0b3a4f;
+  --muted: #f7f8fa;
+  --muted-foreground: #5b6b7c;
+  --accent: #eaf2f8;             /* pale ocean tint for hovers */
+  --accent-foreground: #0b3a4f;
+  --destructive: #ef4444;
+  --border: #e3e8ee;
+  --input: #d5dde6;
+  --ring: #1f6fa8;
+
+  --chart-1: #1f6fa8;
+  --chart-2: #0b3a4f;
+  --chart-3: #f5b942;
+  --chart-4: #22c55e;
+  --chart-5: #ef4444;
+
+  --sidebar: #0b3a4f;
+  --sidebar-foreground: #dbe7ee;
+  --sidebar-primary: #f5b942;
+  --sidebar-primary-foreground: #0b3a4f;
+  --sidebar-accent: #134a63;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #f5b942;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem; /* so the floating navbar doesn't cover section titles */
+  }
+  body {
+    @apply bg-background text-ink;
+    font-size: 16px;
+  }
+  /* Clear keyboard focus ring on every interactive element */
+  :focus-visible {
+    outline: 2px solid var(--color-ocean);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Gentle up-and-down float (max 6px). Turned off by the reduced-motion rule below. */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@utility animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+/* Toast borders (see components/toast/Toast.jsx).
+   timer: the border traces away as the auto-dismiss timer runs out.
+   orbit: a short segment circles the edge while something is pending. */
+@keyframes toast-timer {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 100; }
+}
+@keyframes toast-orbit {
+  to { stroke-dashoffset: -100; }
+}
+.toast-border-timer {
+  stroke-dasharray: 100;
+  animation: toast-timer linear forwards;
+}
+.toast-border-orbit {
+  stroke-dasharray: 18 82;
+  animation: toast-orbit 1.6s linear infinite;
+}
+
+/* Faint dot pattern used as the only background decoration */
+@utility bg-dots {
+  background-image: radial-gradient(rgb(11 58 79 / 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Respect users who turn off animations in their OS settings */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

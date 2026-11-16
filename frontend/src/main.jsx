@@ -1,0 +1,23 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MotionConfig } from 'motion/react'
+import './index.css'
+import App from './App.jsx'
+
+// TanStack Query handles fetching, caching and (later) live polling.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { refetchOnWindowFocus: false } },
+})
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    {/* reducedMotion="user": if the OS has "reduce motion" on, Motion skips
+        movement animations app-wide (fades still work). */}
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </MotionConfig>
+  </StrictMode>,
+)
