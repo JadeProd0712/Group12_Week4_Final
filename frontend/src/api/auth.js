@@ -22,6 +22,18 @@ export async function logoutRequest() {
   }
 }
 
+/** Activation: always resolves with the same generic message (never reveals if the ID exists). */
+export const requestActivation = (studentId) => api.post('/auth/activation/', { student_id: studentId }).then((r) => r.data)
+export const requestPasswordReset = (identifier) => api.post('/auth/password/forgot/', { identifier }).then((r) => r.data)
+export const checkLinkToken = (token) => api.get('/auth/password/check/', { params: { token } }).then((r) => r.data)
+export const setPasswordWithToken = (payload) => api.post('/auth/password/set/', payload).then((r) => r.data)
+
+export async function changePassword(payload) {
+  const { data } = await api.post('/auth/password/change/', payload)
+  setAccessToken(data.access) // this device stays signed in; other devices are signed out
+  return data
+}
+
 /** Turns any login error into a safe, friendly message (never reveals if an account exists). */
 export function describeLoginError(error) {
   if (!error?.response) return 'Can’t reach the server. Check your connection and try again.'

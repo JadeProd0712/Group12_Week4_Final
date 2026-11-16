@@ -3,18 +3,14 @@
  * not inside each component.
  */
 export const site = {
-  name: 'ClearPath',
+  name: 'ClearTrack',
   tagline: 'Student Clearance Portal',
-  description: 'Official student clearance portal',
-  email: 'registrar@school.edu.ph',
-  location: 'Lucena City',
+  description: 'Digital student clearance and approval system',
+  school: 'Dalubhasaan ng Lungsod ng Lucena',
+  // TODO: confirm these with the Registrar's Office (taken from the Request Slip).
+  office: "Registrar's Office",
+  phone: '(042) 797-1671',
+  email: 'dll.registraroffice@gmail.com',
+  address: 'Brgy. Isabang, Lucena City',
+  hours: 'Monday to Friday, 8:00 AM – 5:00 PM',
 }
-
-/** Landing page navigation. `id` must match the section's id attribute. */
-export const landingNav = [
-  { id: 'features', label: 'Features' },
-  { id: 'how-it-works', label: 'How It Works' },
-  { id: 'security', label: 'Security' },
-  { id: 'faq', label: 'FAQ' },
-  { id: 'contact', label: 'Contact' },
-]

@@ -5,9 +5,9 @@ Stack: Django REST + SimpleJWT · React (Vite) + Tailwind v4 + TanStack Query + 
 Design: "Modern Campus Official" (tokens in frontend/src/index.css). Mobile-first PWA.
 
 ## How to work with me (updated 2026-11-16)
-- Work autonomously through `PROJECT_PROGRESS.md` until the system is complete; commit after each
+- Work autonomously through `docs/PROJECT_PROGRESS.md` until the system is complete; commit after each
   module; stop only for genuine blockers (missing credentials, destructive irreversible actions,
-  business rules that cannot be inferred). If a session stops, read PROJECT_PROGRESS.md + `git log` and resume.
+  business rules that cannot be inferred). If a session stops, read docs/PROJECT_PROGRESS.md + `git log` and resume.
 - Explain code simply in comments and reports — I want to learn it.
 - Preserve existing working code; don't touch unrelated files.
 - No permanent mock data in finished features — use real API data. Demo data only via seed commands.

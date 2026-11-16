@@ -1,20 +1,21 @@
-import { useState } from 'react'
-import { AlertCircle, Eye, EyeOff } from 'lucide-react'
+import { forwardRef, useState } from 'react'
+import { AlertCircle, Check, ChevronDown, Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /**
- * Form inputs with a visible label and an error message UNDER the field
- * (rules: docs/UX_STANDARDS.md §4). Works with React Hook Form:
- *   <TextField id="email" label="Email" error={errors.email?.message} {...register('email')} />
+ * Form inputs with a visible label ABOVE, helper text and an error message UNDER
+ * the field (UX standard §4). Work with React Hook Form:
+ *   <TextField id="email" label="Email" required hint="Your school email" error={errors.email?.message} {...register('email')} />
  */
 const inputClass =
-  'mt-2 block h-12 w-full rounded-xl border bg-white px-4 text-base text-ink placeholder:text-slate/70 ' +
-  'transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:outline-none focus:ring-4'
+  'mt-2 block w-full rounded-xl border bg-white px-4 text-base text-ink placeholder:text-slate/70 ' +
+  'transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:outline-none focus:ring-4 ' +
+  'disabled:bg-surface disabled:text-slate'
 
 const okClass = 'border-input focus:border-ocean focus:ring-ocean/15'
 const errorClass = 'border-rejected focus:border-rejected focus:ring-rejected/15'
 
-function FieldError({ id, message }) {
+export function FieldError({ id, message }) {
   if (!message) return null
   return (
     <p id={id} className="mt-1.5 flex items-center gap-1.5 text-sm text-red-700">
@@ -24,48 +25,145 @@ function FieldError({ id, message }) {
   )
 }
 
-function FieldLabel({ id, label, action }) {
+export function FieldLabel({ id, label, action, required, optional }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <label htmlFor={id} className="text-sm font-semibold text-ink">
         {label}
+        {required && (
+          <span className="ml-0.5 text-red-700" aria-hidden>
+            *
+          </span>
+        )}
+        {optional && <span className="ml-1.5 font-normal text-slate">(optional)</span>}
       </label>
       {action}
     </div>
   )
 }
 
-export function TextField({ id, label, error, labelAction, className, ...inputProps }) {
-  const errorId = `${id}-error`
+function describedBy(id, error, hint) {
+  return [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined
+}
+
+function Hint({ id, hint, error }) {
+  if (!hint || error) return null
   return (
-    <div className={className}>
-      <FieldLabel id={id} label={label} action={labelAction} />
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={cn(inputClass, error ? errorClass : okClass)}
-        {...inputProps}
-      />
-      <FieldError id={errorId} message={error} />
-    </div>
+    <p id={`${id}-hint`} className="mt-1.5 text-sm text-slate">
+      {hint}
+    </p>
   )
 }
 
-/** Password input with an accessible show/hide button. */
-export function PasswordField({ id, label, error, labelAction, className, ...inputProps }) {
-  const [visible, setVisible] = useState(false)
-  const errorId = `${id}-error`
+export const TextField = forwardRef(function TextField(
+  { id, label, error, hint, labelAction, required, optional, className, inputClassName, ...inputProps },
+  ref,
+) {
   return (
     <div className={className}>
-      <FieldLabel id={id} label={label} action={labelAction} />
+      <FieldLabel id={id} label={label} action={labelAction} required={required} optional={optional} />
+      <input
+        ref={ref}
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-required={required || undefined}
+        aria-describedby={describedBy(id, error, hint)}
+        className={cn(inputClass, 'h-12', error ? errorClass : okClass, inputClassName)}
+        {...inputProps}
+      />
+      <Hint id={id} hint={hint} error={error} />
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  )
+})
+
+export const TextArea = forwardRef(function TextArea(
+  { id, label, error, hint, required, optional, className, rows = 3, ...props },
+  ref,
+) {
+  return (
+    <div className={className}>
+      <FieldLabel id={id} label={label} required={required} optional={optional} />
+      <textarea
+        ref={ref}
+        id={id}
+        rows={rows}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, error, hint)}
+        className={cn(inputClass, 'resize-y py-3 leading-relaxed', error ? errorClass : okClass)}
+        {...props}
+      />
+      <Hint id={id} hint={hint} error={error} />
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  )
+})
+
+/** Native select (best on phones for short lists). options: [{ value, label }] */
+export const SelectField = forwardRef(function SelectField(
+  { id, label, error, hint, required, optional, options, placeholder, className, ...props },
+  ref,
+) {
+  return (
+    <div className={className}>
+      <FieldLabel id={id} label={label} required={required} optional={optional} />
+      <div className="relative">
+        <select
+          ref={ref}
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, error, hint)}
+          className={cn(inputClass, 'h-12 appearance-none pr-11', error ? errorClass : okClass)}
+          {...props}
+        >
+          {placeholder && <option value="">{placeholder}</option>}
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute top-1/2 right-4 mt-1 size-5 -translate-y-1/2 text-slate" aria-hidden />
+      </div>
+      <Hint id={id} hint={hint} error={error} />
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  )
+})
+
+/** Checkbox row with a 48px tap area. */
+export const CheckboxField = forwardRef(function CheckboxField({ id, label, description, className, ...props }, ref) {
+  return (
+    <label htmlFor={id} className={cn('flex min-h-12 cursor-pointer items-start gap-3 py-2', className)}>
+      <span className="relative mt-0.5 grid size-6 shrink-0 place-items-center">
+        <input ref={ref} id={id} type="checkbox" className="peer size-6 cursor-pointer appearance-none rounded-md border-2 border-input bg-white transition-colors checked:border-ocean checked:bg-ocean focus-visible:ring-2 focus-visible:ring-ocean focus-visible:ring-offset-2" {...props} />
+        <Check className="pointer-events-none absolute size-4 text-white opacity-0 peer-checked:opacity-100" strokeWidth={3} aria-hidden />
+      </span>
+      <span>
+        <span className="block font-medium text-ink">{label}</span>
+        {description && <span className="block text-sm text-slate">{description}</span>}
+      </span>
+    </label>
+  )
+})
+
+/** Password input with an accessible show/hide button. */
+export const PasswordField = forwardRef(function PasswordField(
+  { id, label, error, hint, labelAction, required, className, ...inputProps },
+  ref,
+) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className={className}>
+      <FieldLabel id={id} label={label} action={labelAction} required={required} />
       <div className="relative">
         <input
+          ref={ref}
           id={id}
           type={visible ? 'text' : 'password'}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={cn(inputClass, 'pr-12', error ? errorClass : okClass)}
+          aria-describedby={describedBy(id, error, hint)}
+          className={cn(inputClass, 'h-12 pr-12', error ? errorClass : okClass)}
           {...inputProps}
         />
         <button
@@ -78,7 +176,8 @@ export function PasswordField({ id, label, error, labelAction, className, ...inp
           {visible ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
         </button>
       </div>
-      <FieldError id={errorId} message={error} />
+      <Hint id={id} hint={hint} error={error} />
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   )
-}
+})

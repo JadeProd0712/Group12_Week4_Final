@@ -61,6 +61,14 @@ STUDENT_MESSAGES = {
 }
 
 
+def notify_registrars(title, message, req):
+    """Registrars get a bell notification when a student does something that needs them."""
+    from apps.accounts.models import Role, User
+
+    for registrar in User.objects.filter(role=Role.REGISTRAR, is_active=True):
+        notify(registrar, title, message, kind=req.status, request=req)
+
+
 def build_items(request_obj, template):
     RequestItem.objects.bulk_create(
         RequestItem(
@@ -97,6 +105,11 @@ def create_request(student, data):
     title, message = STUDENT_MESSAGES[Status.SUBMITTED]
     notify(student, title, message, kind=Status.SUBMITTED, request=req)
     log_activity(student, "REQUEST_SUBMITTED", f"{student.full_name} submitted {req.get_request_type_display()}", req.reference, req)
+    notify_registrars(
+        "New request submitted",
+        f"{student.full_name} ({student.student_id}) submitted {req.get_request_type_display()} {req.reference}.",
+        req,
+    )
     return req
 
 
@@ -171,6 +184,12 @@ def transition(request_id, action_name, actor, expected_status=None, reason="", 
         message = f"{message} Claim on or after {req.claim_date:%B %d, %Y}."
     if action.role == "REGISTRAR":
         notify(req.student, title, message, kind=req.status, request=req)
+    else:
+        notify_registrars(
+            f"Request {action.verb}",
+            f"{actor.full_name} ({actor.student_id}) {action.verb} {req.reference}.",
+            req,
+        )
     log_activity(actor, f"REQUEST_{req.status}", f"{actor.full_name} {action.verb} {req.reference} ({req.student.full_name})", req.reference, req)
     return req
 

@@ -133,7 +133,8 @@
     @apply font-sans;
     -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
-    scroll-padding-top: 6rem; /* so the floating navbar doesn't cover section titles */
+    scroll-padding-top: 5rem; /* so the sticky top bar doesn't cover anchored titles */
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     @apply bg-background text-ink;
@@ -176,6 +177,39 @@
 .toast-border-orbit {
   stroke-dasharray: 18 82;
   animation: toast-orbit 1.6s linear infinite;
+}
+
+/* Skeleton loading: soft shimmer moving across a gray block (static with reduced motion) */
+@keyframes skeleton-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #eaeef3;
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Space for the floating bottom nav on phones (+ iPhone home bar) */
+@utility pb-dock {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Print: only what's marked printable (the request slip) */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
 }
 
 /* Faint dot pattern used as the only background decoration */
