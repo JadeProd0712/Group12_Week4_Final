@@ -14,21 +14,11 @@ class HasRole(BasePermission):
 
     def has_permission(self, request, view):
         user = request.user
-        return bool(
-            user and user.is_authenticated and user.role in self.allowed_roles
-        )
-
-
-class IsSuperAdmin(HasRole):
-    allowed_roles = ("SUPER_ADMIN",)
+        return bool(user and user.is_authenticated and user.role in self.allowed_roles)
 
 
 class IsRegistrar(HasRole):
     allowed_roles = ("REGISTRAR",)
-
-
-class IsDepartmentStaff(HasRole):
-    allowed_roles = ("DEPARTMENT_STAFF",)
 
 
 class IsStudent(HasRole):

@@ -1,0 +1,7 @@
+Reset your ClearTrack password
+
+Set a new password here (works once, expires in {{ expires_in }}):
+{{ link }}
+
+Didn't ask for this? Ignore this email — your password stays the same.
+— {{ school_name }} Registrar's Office

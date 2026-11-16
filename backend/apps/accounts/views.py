@@ -10,10 +10,21 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.activity_logs.models import log_activity
+
 from .auth import clear_refresh_cookie, get_refresh_cookie, set_refresh_cookie
 from .models import User
-from .serializers import LoginSerializer, UserSerializer
+from .serializers import (
+    ChangePasswordSerializer,
+    IdentifierSerializer,
+    LoginSerializer,
+    SetPasswordSerializer,
+    StudentIdSerializer,
+    UserSerializer,
+)
 from .student_id import normalize_student_id
+from . import tokens
+from .models import AccountToken
 
 # One message for EVERY login failure (unknown user, wrong password, inactive
 # account, empty fields). A different message would tell attackers which
@@ -124,3 +135,109 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+# --- Activation + forgot password (one mechanism) ------------------------------
+
+# The SAME answer for found and not-found accounts, so nobody can check which IDs exist.
+LINK_SENT = "If this ID is in our records, we sent a link to the school email on file. Check your inbox and spam folder."
+
+
+class AccountLinkThrottleMixin:
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "account_link"
+
+    def throttled(self, request, wait):
+        raise Throttled(wait, detail="Too many requests. Please wait a while and try again.")
+
+
+class ActivationRequestView(AccountLinkThrottleMixin, APIView):
+    """POST /api/auth/activation/  { student_id }  → emails an activation link if the student isn't active yet."""
+
+    def post(self, request):
+        serializer = StudentIdSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = tokens.find_student_by_id(serializer.validated_data["student_id"])
+        if user and user.is_active:
+            if user.has_usable_password():
+                # Already active → a reset link is what they actually need.
+                tokens.send_account_link(user, AccountToken.Purpose.RESET)
+            else:
+                tokens.send_account_link(user, AccountToken.Purpose.ACTIVATE)
+        return Response({"detail": LINK_SENT})
+
+
+class ForgotPasswordView(AccountLinkThrottleMixin, APIView):
+    """POST /api/auth/password/forgot/  { identifier }  (Student ID or email)."""
+
+    def post(self, request):
+        serializer = IdentifierSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = tokens.find_user_by_identifier(serializer.validated_data["identifier"])
+        if user and user.is_active:
+            purpose = AccountToken.Purpose.RESET if user.has_usable_password() else AccountToken.Purpose.ACTIVATE
+            tokens.send_account_link(user, purpose)
+        return Response({"detail": LINK_SENT.replace("this ID", "this ID or email")})
+
+
+INVALID_LINK = "This link has expired or was already used. Request a new one."
+
+
+class TokenCheckView(APIView):
+    """GET /api/auth/password/check/?token=...  → which page mode to show (no secrets returned)."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        token = AccountToken.find_valid(request.query_params.get("token"))
+        if token is None or not token.user.is_active:
+            return Response({"valid": False, "detail": INVALID_LINK}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({
+            "valid": True,
+            "mode": "activate" if token.purpose == AccountToken.Purpose.ACTIVATE else "reset",
+            "first_name": token.user.first_name,
+        })
+
+
+class SetPasswordView(APIView):
+    """POST /api/auth/password/set/  { token, password, confirm_password }"""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        token = AccountToken.find_valid(request.data.get("token"))
+        if token is None or not token.user.is_active:
+            return Response({"detail": INVALID_LINK, "code": "invalid_token"}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = SetPasswordSerializer(data=request.data, context={"user": token.user})
+        serializer.is_valid(raise_exception=True)
+        mode = "activate" if token.purpose == AccountToken.Purpose.ACTIVATE else "reset"
+        tokens.complete_password(token, serializer.validated_data["password"])
+        label = token.user.student_id or token.user.email
+        log_activity(token.user, "ACCOUNT_ACTIVATED" if mode == "activate" else "PASSWORD_RESET",
+                     f"{token.user.full_name} {'activated their account' if mode == 'activate' else 'reset their password'}",
+                     target_label=label)
+        return Response({"detail": "Your password is set. You can now log in.", "mode": mode})
+
+
+class ChangePasswordView(APIView):
+    """POST /api/auth/password/change/ — logged-in user changes their own password."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        tokens.end_all_sessions(user)  # other devices are signed out
+        refresh = RefreshToken.for_user(user)  # keep THIS device signed in
+        response = Response({"detail": "Password changed.", "access": str(refresh.access_token)})
+        set_refresh_cookie(response, str(refresh))
+        return response

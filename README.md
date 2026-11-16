@@ -1,4 +1,4 @@
-# Paperless Clearance Status Checker
+# ClearTrack — Student Clearance Portal
 
 A web system where graduating and transferring students request clearance online and
 track each office's approval in real time. Offices approve or reject with a reason, the

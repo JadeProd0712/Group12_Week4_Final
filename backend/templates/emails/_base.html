@@ -1,0 +1,24 @@
+{# Email layout. Emails need inline styles + hex colors (email apps ignore our CSS). Colors = ClearTrack tokens. #}
+<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#f7f8fa;font-family:'Segoe UI',Arial,sans-serif;color:#0f1b2d;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f8fa;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e3e8ee;border-radius:16px;overflow:hidden;">
+        <tr><td style="background:#0b3a4f;padding:20px 28px;">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#f5b942;margin-right:8px;"></span>
+          <span style="color:#ffffff;font-size:18px;font-weight:700;">{{ site_name }}</span>
+          <span style="color:#c9dbe5;font-size:13px;"> &middot; Student Clearance Portal</span>
+        </td></tr>
+        <tr><td style="padding:28px;">
+          {% block content %}{% endblock %}
+        </td></tr>
+        <tr><td style="padding:16px 28px;border-top:1px solid #e3e8ee;color:#5b6b7c;font-size:12px;">
+          {{ school_name }} &middot; Registrar's Office<br>
+          This is an automated message. Please don't reply to this email.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

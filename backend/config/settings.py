@@ -1,5 +1,5 @@
 """
-Django settings for the Paperless Clearance backend.
+Django settings for the ClearTrack backend.
 
 Secrets and machine-specific values live in backend/.env (read with django-environ),
 so this file is safe to commit.
@@ -45,11 +45,9 @@ THIRD_PARTY_APPS = [
 LOCAL_APPS = [
     "core",
     "apps.accounts",
-    "apps.departments",
     "apps.clearances",
     "apps.notifications",
     "apps.activity_logs",
-    "apps.reports",
     "apps.dashboard",
 ]
 
@@ -120,7 +118,11 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
     "PAGE_SIZE": 10,
     # Slows down password guessing: max 5 login attempts per minute per IP.
-    "DEFAULT_THROTTLE_RATES": {"login": "5/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "5/min",
+        # activation / forgot-password emails per IP (per Student ID it is 3/hour, see accounts/tokens.py)
+        "account_link": "10/hour",
+    },
 }
 
 SIMPLE_JWT = {
@@ -133,7 +135,7 @@ SIMPLE_JWT = {
 
 # Refresh token lives in an httpOnly cookie (see apps/accounts/auth.py)
 AUTH_COOKIE = {
-    "NAME": "clearpath_refresh",
+    "NAME": "cleartrack_refresh",
     "PATH": "/api/auth/",   # only sent to the auth endpoints
     "SECURE": not DEBUG,    # HTTPS-only in production
     "SAMESITE": "Lax",      # not sent on cross-site POSTs (CSRF protection)
@@ -172,4 +174,12 @@ MAILERS = {
         "BACKEND": "django.core.mail.backends.console.EmailBackend",
     },
 }
-DEFAULT_FROM_EMAIL = "Paperless Clearance <no-reply@clearance.local>"
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="ClearTrack <no-reply@cleartrack.local>")
+
+# Activation / reset links (see apps/accounts/tokens.py)
+ACCOUNT_TOKEN_LIFETIME = {
+    "ACTIVATE": timedelta(hours=48),
+    "RESET": timedelta(minutes=45),
+}
+ACCOUNT_LINKS_PER_HOUR_PER_ID = 3
+SCHOOL_NAME = "Dalubhasaan ng Lungsod ng Lucena"

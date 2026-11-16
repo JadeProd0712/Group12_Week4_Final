@@ -1,0 +1,8 @@
+{% extends "emails/_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 8px;font-size:22px;color:#0b3a4f;">Reset your password</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.5;color:#5b6b7c;">We received a request to reset the password for your ClearTrack account. Tap the button to set a new one.</p>
+<a href="{{ link }}" style="display:inline-block;background:#f5b942;color:#0b3a4f;font-weight:700;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:999px;">Set a new password</a>
+<p style="margin:20px 0 0;font-size:14px;color:#5b6b7c;">This link works once and expires in {{ expires_in }}.</p>
+<p style="margin:12px 0 0;font-size:13px;color:#5b6b7c;">Didn't ask for this? Ignore this email — your password stays the same.</p>
+{% endblock %}

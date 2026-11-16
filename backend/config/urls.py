@@ -5,11 +5,15 @@ from django.urls import include, path
 
 from core.views import health_check
 
+admin.site.site_header = "ClearTrack administration"
+admin.site.site_title = "ClearTrack admin"
+
 urlpatterns = [
-    path("admin/", admin.site.urls),  # Django's built-in admin site
+    path("admin/", admin.site.urls),  # Django's built-in database admin (developer tool, not the registrar portal)
     path("api/health/", health_check, name="health"),
     path("api/auth/", include("apps.accounts.urls")),
-    path("api/", include("apps.dashboard.urls")),  # /api/admin/ping/, /api/student/ping/, ...
+    path("api/notifications/", include("apps.notifications.urls")),
+    path("api/", include("apps.clearances.urls")),
 ]
 
 if settings.DEBUG:

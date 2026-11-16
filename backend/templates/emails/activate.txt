@@ -1,0 +1,8 @@
+Welcome to ClearTrack, {{ user.first_name|default:"student" }}!
+
+Your account is ready. Create your password here (works once, expires in {{ expires_in }}):
+{{ link }}
+
+Student ID: {{ user.student_id }}
+If you didn't ask for this, you can ignore this email.
+— {{ school_name }} Registrar's Office

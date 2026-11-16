@@ -1,0 +1,8 @@
+{% extends "emails/_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 8px;font-size:22px;color:#0b3a4f;">Welcome, {{ user.first_name|default:"student" }}!</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.5;color:#5b6b7c;">Your ClearTrack account is ready. Create your password to start tracking your clearance requests online.</p>
+<a href="{{ link }}" style="display:inline-block;background:#f5b942;color:#0b3a4f;font-weight:700;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:999px;">Activate my account</a>
+<p style="margin:20px 0 0;font-size:14px;color:#5b6b7c;">This link works once and expires in {{ expires_in }}. Your Student ID: <strong style="color:#0f1b2d;">{{ user.student_id }}</strong></p>
+<p style="margin:12px 0 0;font-size:13px;color:#5b6b7c;">If you didn't ask for this, you can ignore this email.</p>
+{% endblock %}
