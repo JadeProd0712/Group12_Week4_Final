@@ -46,7 +46,8 @@ export default function NotificationsSheet({ open, onClose, query, role }) {
       title="Notifications"
       description={unread ? `${unread} unread` : 'You’re all caught up'}
       footer={
-        unread > 0 && (
+        <div className="flex flex-col gap-2">
+        {unread > 0 && (
           <button
             type="button"
             onClick={() => markRead.mutate({ all: true })}
@@ -56,7 +57,18 @@ export default function NotificationsSheet({ open, onClose, query, role }) {
             <CheckCheck className="size-5" aria-hidden />
             {markRead.isPending ? 'Marking…' : 'Mark all as read'}
           </button>
-        )
+        )}
+          <button
+            type="button"
+            onClick={() => {
+              onClose()
+              navigate(role === 'STUDENT' ? '/student/notifications' : '/registrar/notifications')
+            }}
+            className="h-11 rounded-full text-sm font-semibold text-ocean hover:bg-accent"
+          >
+            See all notifications
+          </button>
+        </div>
       }
     >
       {query.isPending ? (

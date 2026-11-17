@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bell,
   CircleHelp,
   ClipboardList,
   FilePlus2,
@@ -36,6 +37,7 @@ export const NAV = {
     // Center raised gold button — the student's main job: request something.
     action: { to: '/student/new', label: 'New request', icon: FilePlus2 },
     more: [
+      { to: '/student/notifications', label: 'Notifications', icon: Bell, description: 'All updates about your requests' },
       { to: '/student/profile', label: 'My profile', icon: User, description: 'Your student details' },
       { to: '/student/help', label: 'Help & FAQ', icon: CircleHelp, description: 'How clearance works, contacts' },
       { to: '/student/settings', label: 'Settings', icon: Settings, description: 'Password and notifications' },
@@ -52,6 +54,7 @@ export const NAV = {
       {
         title: 'Account',
         items: [
+          { to: '/student/notifications', label: 'Notifications', icon: Bell },
           { to: '/student/profile', label: 'My profile', icon: User },
           { to: '/student/help', label: 'Help & FAQ', icon: CircleHelp },
           { to: '/student/settings', label: 'Settings', icon: Settings },
@@ -73,6 +76,7 @@ export const NAV = {
       { to: '/registrar/students', label: 'Students', icon: Users, description: 'Roster of graduating & transferring students' },
       { to: '/registrar/students/import', label: 'Import students', icon: Upload, description: 'Bulk upload from a CSV file' },
       { to: '/registrar/imports', label: 'Import history', icon: FolderClock, description: 'Past uploads and rejected rows' },
+      { to: '/registrar/notifications', label: 'Notifications', icon: Bell, description: 'Submissions and student actions' },
       { to: '/registrar/activity', label: 'Activity log', icon: Activity, description: 'Who did what, and when' },
       { to: '/registrar/checklists', label: 'Checklists', icon: ListChecks, description: 'Requirements per request type' },
       { to: '/registrar/profile', label: 'My profile', icon: User, description: 'Your account details' },
@@ -98,6 +102,7 @@ export const NAV = {
       {
         title: 'System',
         items: [
+          { to: '/registrar/notifications', label: 'Notifications', icon: Bell },
           { to: '/registrar/activity', label: 'Activity log', icon: Activity },
           { to: '/registrar/checklists', label: 'Checklists', icon: ListChecks },
           { to: '/registrar/settings', label: 'Settings', icon: Settings },

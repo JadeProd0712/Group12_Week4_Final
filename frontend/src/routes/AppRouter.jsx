@@ -5,7 +5,6 @@ import Login from '@/pages/public/Login'
 import Welcome from '@/pages/public/Welcome'
 import FullPageLoader from '@/components/common/FullPageLoader'
 import NotFound from '@/pages/public/NotFound'
-import ComingNext from '@/pages/shared/ComingNext'
 import ProtectedRoute from './ProtectedRoute'
 
 // Pages load only when opened (lighter on mobile data)
@@ -19,6 +18,7 @@ const Claims = lazy(() => import('@/pages/student/Claims'))
 const Help = lazy(() => import('@/pages/student/Help'))
 const Profile = lazy(() => import('@/pages/shared/Profile'))
 const Settings = lazy(() => import('@/pages/shared/Settings'))
+const Notifications = lazy(() => import('@/pages/shared/Notifications'))
 const RegistrarDashboard = lazy(() => import('@/pages/registrar/Dashboard'))
 const RequestList = lazy(() => import('@/pages/registrar/RequestList'))
 const RequestReview = lazy(() => import('@/pages/registrar/RequestReview'))
@@ -52,7 +52,8 @@ export default function AppRouter() {
           <Route path="help" element={<Help />} />
           <Route path="profile" element={<Profile />} />
           <Route path="settings" element={<Settings />} />
-          <Route path="*" element={<ComingNext />} />
+          <Route path="notifications" element={<Notifications />} />
+          <Route path="*" element={<NotFound inShell />} />
         </Route>
       </Route>
 
@@ -72,7 +73,8 @@ export default function AppRouter() {
           <Route path="imports/:id" element={<ImportDetail />} />
           <Route path="profile" element={<Profile />} />
           <Route path="settings" element={<Settings />} />
-          <Route path="*" element={<ComingNext />} />
+          <Route path="notifications" element={<Notifications />} />
+          <Route path="*" element={<NotFound inShell />} />
         </Route>
       </Route>
 
