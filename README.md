@@ -66,3 +66,10 @@ Notes:
 
 Uploads are saved in `backend/media/avatars/` and served by Django only while `DEBUG=True`.
 For production, serve `/media/` from the web server or cloud storage.
+
+## Deploying
+
+See **docs/DEPLOYMENT.md** (Render + Supabase, `render.yaml`). Health check: `GET /api/health/`
+(runs a real database query). Keep-alive: `.github/workflows/keep-alive.yml` pings it every 10 minutes
+(GitHub may pause scheduled workflows after ~60 days without activity; a free UptimeRobot or
+cron-job.org monitor on the same URL is a good backup).

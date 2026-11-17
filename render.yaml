@@ -1,0 +1,87 @@
+# Render Blueprint for ClearTrack. Deploy: Render dashboard → New → Blueprint → pick this repo.
+# NO real secrets in this file: every secret is `sync: false`, so Render asks you for it once.
+# Full guide: docs/DEPLOYMENT.md
+
+services:
+  # ---------------------------------------------------------------- Django API
+  - type: web
+    name: cleartrack-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: singapore
+    buildCommand: ./build.sh
+    # 2 workers is plenty for one school; 60 s timeout for CSV exports
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60 --access-logfile -
+    healthCheckPath: /api/health/
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.0"
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true          # Render makes a long random value
+      - key: DATABASE_URL            # Supabase → Connect → Connection pooler (Transaction, port 6543)
+        sync: false
+      - key: ALLOWED_HOSTS           # e.g. cleartrack-api.onrender.com
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS    # e.g. https://cleartrack.onrender.com
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS    # same as CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: FRONTEND_URL            # e.g. https://cleartrack.onrender.com  (used in email links)
+        sync: false
+      - key: ADMIN_EMAIL             # the first registrar account (created by bootstrap_admin)
+        sync: false
+      - key: ADMIN_PASSWORD          # 12+ characters, NOT the dev password
+        sync: false
+      - key: ADMIN_FIRST_NAME
+        sync: false
+      - key: ADMIN_LAST_NAME
+        sync: false
+      - key: HEALTH_BEAT_TOKEN       # long random text; the keep-alive ping sends it
+        generateValue: true
+      - key: BREVO_HTTP_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: ClearTrack
+      - key: STORAGE_BUCKET          # Supabase Storage private bucket, e.g. cleartrack-files
+        sync: false
+      - key: STORAGE_ENDPOINT        # https://<project-ref>.supabase.co/storage/v1/s3
+        sync: false
+      - key: STORAGE_REGION          # the project's region, e.g. ap-southeast-1
+        sync: false
+      - key: STORAGE_ACCESS_KEY
+        sync: false
+      - key: STORAGE_SECRET_KEY
+        sync: false
+
+  # ---------------------------------------------------------------- React app (static)
+  - type: web
+    name: cleartrack
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeploy: true
+    envVars:
+      # The app calls /api on ITS OWN domain; the rewrite below forwards it to Django.
+      # Same domain = the login cookie works (no cross-site cookie problems).
+      - key: VITE_API_URL
+        value: /api
+    routes:
+      # 1) forward API calls to the Django service (CHANGE the host if your API URL differs)
+      - type: rewrite
+        source: /api/*
+        destination: https://cleartrack-api.onrender.com/api/*
+      # 2) every other path is the React app (deep links like /student/requests work on refresh)
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
