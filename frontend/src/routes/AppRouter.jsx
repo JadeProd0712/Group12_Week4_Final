@@ -1,13 +1,16 @@
-import { lazy } from 'react'
+import { Suspense, lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import AppShell from '@/components/shell/AppShell'
 import Login from '@/pages/public/Login'
 import Welcome from '@/pages/public/Welcome'
+import FullPageLoader from '@/components/common/FullPageLoader'
 import NotFound from '@/pages/public/NotFound'
 import ComingNext from '@/pages/shared/ComingNext'
 import ProtectedRoute from './ProtectedRoute'
 
 // Pages load only when opened (lighter on mobile data)
+const RequestLink = lazy(() => import('@/pages/public/RequestLink'))
+const SetPassword = lazy(() => import('@/pages/public/SetPassword'))
 const StudentHome = lazy(() => import('@/pages/student/Home'))
 const MyRequests = lazy(() => import('@/pages/student/MyRequests'))
 const RequestDetail = lazy(() => import('@/pages/student/RequestDetail'))
@@ -27,18 +30,17 @@ const ImportStudents = lazy(() => import('@/pages/registrar/ImportStudents'))
 const ImportHistory = lazy(() => import('@/pages/registrar/ImportHistory'))
 const ImportDetail = lazy(() => import('@/pages/registrar/ImportHistory').then((m) => ({ default: m.ImportDetail })))
 
-// TEMPORARY until the Launch/Welcome, Activate and Password screens are built.
-const comingSoon = <NotFound title="Coming soon" message="This page is being built in a later step." />
 
 export default function AppRouter() {
   return (
+    <Suspense fallback={<FullPageLoader label="Loading…" />}>
     <Routes>
       {/* Launch screen → Welcome (logged-in users go straight to their area) */}
       <Route path="/" element={<Welcome />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/activate" element={comingSoon} />
-      <Route path="/forgot-password" element={comingSoon} />
-      <Route path="/set-password" element={comingSoon} />
+      <Route path="/activate" element={<RequestLink key="activate" mode="activate" />} />
+      <Route path="/forgot-password" element={<RequestLink key="reset" mode="reset" />} />
+      <Route path="/set-password" element={<SetPassword />} />
 
       <Route element={<ProtectedRoute role="STUDENT" />}>
         <Route path="/student" element={<AppShell />}>
@@ -76,5 +78,6 @@ export default function AppRouter() {
 
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
   )
 }
