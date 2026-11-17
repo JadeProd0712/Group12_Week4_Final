@@ -111,6 +111,13 @@ safety net on html/body/#root, dev-only `[overflow]` console warnings (`lib/devO
 - Welcome: tablet card layout (640–1023), gold underline rebuilt as a centered block (no absolute positioning).
 - NOTE: `cleartrack.onrender.com` belongs to SOMEONE ELSE (a different Django app). Our static site got another address; use the one shown on the Render service page.
 
+## Fixed 2026-11-17 (real-phone bugs)
+- Keyboard closing while typing in sheets/dialogs: Overlay focus effect re-ran on every render (onClose was a new
+  function each time) and moved focus → now runs only on open/close. SearchBar no longer overwrites typed letters
+  with its own debounced echo.
+- Welcome on phones: art block sized by the image's aspect ratio (941/735), content in normal flow below it
+  (no screen-height spacer, so browser bars can't push the text onto the diploma).
+
 ## Next step
 
 1. Browser check of everything at 360 / 768 / 1280 (Claude's browser extension was not connected).

@@ -34,19 +34,31 @@ function useOverlayBehavior(open, panelRef, onClose, dismissible) {
     }
   }, [open])
 
-  // Focus in, focus trap, Escape, focus return
+  // BUG FIX (phones): the latest onClose/dismissible are kept in refs, so the effect below runs
+  // ONLY when the overlay opens or closes. Before, callers passed a new onClose function on every
+  // render, so each keystroke in a form inside a sheet re-ran this effect: focus jumped back to
+  // the trigger and then to the first field, which closed the on-screen keyboard every keystroke.
+  const onCloseRef = useRef(onClose)
+  const dismissibleRef = useRef(dismissible)
+  useEffect(() => {
+    onCloseRef.current = onClose
+    dismissibleRef.current = dismissible
+  })
+
+  // Focus in (once), focus trap, Escape, focus return (once, on close)
   useEffect(() => {
     if (!open) return
     const trigger = document.activeElement
     const frame = requestAnimationFrame(() => {
       const panel = panelRef.current
+      if (panel?.contains(document.activeElement)) return // the user is already typing inside
       const target = panel?.querySelector('[data-autofocus]') ?? panel?.querySelector(FOCUSABLE) ?? panel
       target?.focus({ preventScroll: true })
     })
     const onKey = (event) => {
-      if (event.key === 'Escape' && dismissible) {
+      if (event.key === 'Escape' && dismissibleRef.current) {
         event.stopPropagation()
-        onClose()
+        onCloseRef.current()
       }
       if (event.key !== 'Tab' || !panelRef.current) return
       const nodes = [...panelRef.current.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null)
@@ -67,7 +79,7 @@ function useOverlayBehavior(open, panelRef, onClose, dismissible) {
       document.removeEventListener('keydown', onKey)
       if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true })
     }
-  }, [open, panelRef, onClose, dismissible])
+  }, [open, panelRef])
 }
 
 function Backdrop({ onClick }) {

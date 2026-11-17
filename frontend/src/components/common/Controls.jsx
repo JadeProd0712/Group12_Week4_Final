@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { Check, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useDebounce } from '@/hooks/useData'
@@ -22,11 +22,22 @@ export function Toolbar({ children, className }) {
 export function SearchBar({ value, onChange, placeholder = 'Search', className, autoFocus }) {
   const [text, setText] = useState(value ?? '')
   const debounced = useDebounce(text, 300)
+  const lastSent = useRef(value ?? '') // what WE last sent up
 
-  // keep in sync when the URL changes (e.g. "Clear all")
-  useEffect(() => setText(value ?? ''), [value])
+  // Take a new value from outside ONLY if it isn't the echo of our own typing.
+  // (Bug fix: the echo used to overwrite letters typed while the URL was updating.)
   useEffect(() => {
-    if (debounced !== (value ?? '')) onChange(debounced)
+    const incoming = value ?? ''
+    if (incoming !== lastSent.current) {
+      lastSent.current = incoming
+      setText(incoming) // e.g. "Clear all" or the Back button
+    }
+  }, [value])
+  useEffect(() => {
+    if (debounced !== lastSent.current) {
+      lastSent.current = debounced
+      onChange(debounced)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced])
 
@@ -48,6 +59,7 @@ export function SearchBar({ value, onChange, placeholder = 'Search', className, 
           type="button"
           onClick={() => {
             setText('')
+            lastSent.current = ''
             onChange('')
           }}
           aria-label="Clear search"

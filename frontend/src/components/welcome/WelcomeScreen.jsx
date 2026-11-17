@@ -51,16 +51,27 @@ export default function WelcomeScreen() {
 function PhoneWelcome({ onHelp }) {
   return (
     <div className="relative flex min-h-dvh w-full flex-col overflow-hidden bg-white md:hidden">
-      <WelcomeBackground />
-      <WelcomeBranding />
-      {/* Spacer: keeps the content BELOW the wave. The art is shown at full screen width, and its
-          wave ends ~76% of the width down; on tall screens 43% of the height wins instead. */}
-      <div aria-hidden className="shrink-0" style={{ height: 'max(43dvh, calc(100vw * 0.78))' }} />
+      {/* The art block is sized by the IMAGE's own shape, never by the screen height (browser bars and
+          the keyboard change the height, which made "Welcome to" slide up onto the diploma).
+          941 × 735 = the top 44% of the 941 × 1672 picture: the campus, cap, books, diploma and the
+          wave. The rest of the picture is plain white, so the page's white background continues it.
+          The content then sits BELOW this block in normal flow, so it can never overlap. */}
+      <div className="relative w-full shrink-0 overflow-hidden" style={{ aspectRatio: '941 / 735' }}>
+        <img
+          src={WELCOME_BG}
+          alt=""
+          aria-hidden
+          fetchPriority="high"
+          draggable={false}
+          className="pointer-events-none absolute inset-x-0 top-0 h-auto w-full select-none"
+        />
+        <WelcomeBranding />
+      </div>
       <motion.main
         variants={stagger(0.07, 0.1)}
         initial="hidden"
         animate="show"
-        className="relative mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center px-6 pb-[calc(env(safe-area-inset-bottom)+24px)] text-center"
+        className="relative mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center px-6 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)] text-center"
       >
         <WelcomeContent onHelp={onHelp} />
       </motion.main>
