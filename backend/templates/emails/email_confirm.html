@@ -1,0 +1,8 @@
+{% extends "emails/_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 8px;font-size:22px;color:#0b3a4f;">Confirm your new email</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.5;color:#5b6b7c;">Hi {{ user.first_name|default:"there" }}, you asked to use <strong style="color:#0f1b2d;">{{ new_email }}</strong> for your ClearTrack account. Tap the button to confirm.</p>
+<a href="{{ link }}" style="display:inline-block;background:#f5b942;color:#0b3a4f;font-weight:700;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:999px;">Confirm my new email</a>
+<p style="margin:20px 0 0;font-size:14px;color:#5b6b7c;">This link works once and expires in {{ expires_in }}.</p>
+<p style="margin:12px 0 0;font-size:13px;color:#5b6b7c;">If you didn't ask for this, ignore this email. Nothing will change.</p>
+{% endblock %}

@@ -132,12 +132,18 @@ class LogoutView(APIView):
 
 
 class MeView(APIView):
-    """GET /api/auth/me/ — the currently logged-in user."""
+    """GET /api/auth/me/ — the currently logged-in user. PATCH — edit your own name."""
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         return Response(UserSerializer(request.user, context={"request": request}).data)
+
+    def patch(self, request):
+        """Edit your own name (first_name, last_name only). See profile_views.py."""
+        from .profile_views import update_profile
+
+        return update_profile(request)
 
 
 class AvatarView(APIView):

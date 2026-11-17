@@ -1,0 +1,6 @@
+{% extends "emails/_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 8px;font-size:22px;color:#0b3a4f;">Your email was changed</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.5;color:#5b6b7c;">The email for your ClearTrack account was changed from <strong style="color:#0f1b2d;">{{ old_email }}</strong> to <strong style="color:#0f1b2d;">{{ new_email }}</strong>. Future links and notices go to the new address.</p>
+<p style="margin:0;font-size:14px;color:#5b6b7c;">If this wasn't you, contact the Registrar's Office right away.</p>
+{% endblock %}

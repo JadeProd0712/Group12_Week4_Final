@@ -14,14 +14,27 @@ class UserSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(read_only=True)
     role_label = serializers.CharField(source="get_role_display", read_only=True)
     avatar_url = serializers.SerializerMethodField()
+    has_name = serializers.BooleanField(read_only=True)
+    pending_email = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = (
-            "id", "email", "student_id", "first_name", "last_name", "full_name",
+            "id", "email", "student_id", "first_name", "last_name", "full_name", "has_name", "pending_email",
             "role", "role_label", "program", "category", "avatar_url", "date_joined", "last_login",
         )
         read_only_fields = fields
+
+    def get_pending_email(self, user):
+        """A student's email change waiting for the confirmation link (or None)."""
+        from django.utils import timezone
+
+        from .models import AccountToken
+
+        token = AccountToken.objects.filter(
+            user=user, purpose=AccountToken.Purpose.EMAIL, used_at__isnull=True, expires_at__gt=timezone.now()
+        ).first()
+        return token.new_email if token else None
 
     def get_avatar_url(self, user):
         return avatar_url(user, self.context.get("request"))

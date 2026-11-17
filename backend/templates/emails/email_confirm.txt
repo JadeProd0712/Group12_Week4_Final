@@ -1,0 +1,8 @@
+Confirm your new ClearTrack email
+
+Hi {{ user.first_name|default:"there" }}, you asked to use {{ new_email }} for your ClearTrack account.
+Confirm it here (works once, expires in {{ expires_in }}):
+{{ link }}
+
+If you didn't ask for this, ignore this email. Nothing will change.
+— {{ school_name }} Registrar's Office

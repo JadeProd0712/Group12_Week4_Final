@@ -45,13 +45,18 @@ def _under_hourly_limit(user):
     return True
 
 
-def _send(user, subject, template, context):
-    context = {"site_name": SITE_NAME, "school_name": settings.SCHOOL_NAME, "user": user, **context}
+def send_template(to_address, subject, template, context):
+    """Renders emails/<template>.html + .txt (branded) and sends them to one address."""
+    context = {"site_name": SITE_NAME, "school_name": settings.SCHOOL_NAME, **context}
     text = render_to_string(f"emails/{template}.txt", context)
     html = render_to_string(f"emails/{template}.html", context)
-    message = EmailMultiAlternatives(subject, text, settings.DEFAULT_FROM_EMAIL, [user.email])
+    message = EmailMultiAlternatives(subject, text, settings.DEFAULT_FROM_EMAIL, [to_address])
     message.attach_alternative(html, "text/html")
     message.send(fail_silently=False)
+
+
+def _send(user, subject, template, context):
+    send_template(user.email, subject, template, {"user": user, **context})
 
 
 def send_account_link(user, purpose):

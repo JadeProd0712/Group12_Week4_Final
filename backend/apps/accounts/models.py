@@ -106,7 +106,12 @@ class User(AbstractUser):
 
     @property
     def full_name(self):
-        return self.get_full_name() or self.email
+        """Never the email: with no name yet we show the role ("Registrar" / "Student")."""
+        return self.get_full_name().strip() or self.get_role_display()
+
+    @property
+    def has_name(self):
+        return bool(self.get_full_name().strip())
 
     @property
     def is_student(self):
@@ -162,6 +167,7 @@ class AccountToken(models.Model):
     class Purpose(models.TextChoices):
         ACTIVATE = "ACTIVATE", "Activate account"
         RESET = "RESET", "Reset password"
+        EMAIL = "EMAIL", "Confirm new email"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="account_tokens")
     purpose = models.CharField(max_length=10, choices=Purpose.choices)
@@ -169,6 +175,8 @@ class AccountToken(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
+    # only for purpose EMAIL: the address that becomes the account email once the link is opened
+    new_email = models.EmailField(blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -178,13 +186,13 @@ class AccountToken(models.Model):
         return hashlib.sha256(raw_token.encode()).hexdigest()
 
     @classmethod
-    def issue(cls, user, purpose, lifetime):
+    def issue(cls, user, purpose, lifetime, new_email=""):
         """Creates a token and returns the RAW value (put it in the email, never store it)."""
         # Older unused links for the same purpose stop working: only the newest email counts.
         cls.objects.filter(user=user, purpose=purpose, used_at__isnull=True).update(used_at=timezone.now())
         raw = secrets.token_urlsafe(32)
         cls.objects.create(
-            user=user, purpose=purpose, token_hash=cls.hash(raw), expires_at=timezone.now() + lifetime
+            user=user, purpose=purpose, token_hash=cls.hash(raw), expires_at=timezone.now() + lifetime, new_email=new_email
         )
         return raw
 
