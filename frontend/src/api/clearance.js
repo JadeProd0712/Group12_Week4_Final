@@ -29,6 +29,7 @@ export const resubmitRequest = (id, body) => post(`/student/requests/${id}/resub
 
 // Registrar — requests
 export const fetchDashboard = () => get('/registrar/dashboard/')
+export const fetchAnalytics = (range) => get('/registrar/analytics/', { range })
 export const quickSearch = (q) => get('/registrar/search/', { q })
 export const fetchQueue = (params) => get('/registrar/requests/', cleanParams(params))
 export const fetchRequest = (id) => get(`/registrar/requests/${id}/`)

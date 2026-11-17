@@ -18,6 +18,7 @@ urlpatterns = [
     # Registrar — requests
     path("registrar/ping/", pings.registrar_ping, name="registrar-ping"),
     path("registrar/dashboard/", views.RegistrarDashboardView.as_view(), name="registrar-dashboard"),
+    path("registrar/analytics/", views.RegistrarAnalyticsView.as_view(), name="registrar-analytics"),
     path("registrar/search/", views.RegistrarSearchView.as_view(), name="registrar-search"),
     path("registrar/requests/", views.RegistrarRequestListView.as_view(), name="registrar-requests"),
     path("registrar/requests/export.csv", views.RegistrarExportView.as_view(), name="registrar-export"),

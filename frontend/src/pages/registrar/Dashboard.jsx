@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
@@ -13,6 +14,9 @@ import { formatLongDate, timeAgo } from '@/lib/format'
 import { fadeUp, stagger } from '@/lib/motion'
 import { btn } from '@/lib/styles'
 import { cn } from '@/lib/utils'
+
+// The chart library is big, so it downloads only when the dashboard shows the charts.
+const AnalyticsPanel = lazy(() => import('@/components/analytics/AnalyticsPanel'))
 
 const greeting = () => {
   const h = new Date().getHours()
@@ -138,6 +142,10 @@ export default function Dashboard() {
           <LiveIndicator updatedAt={query.dataUpdatedAt} fetching={query.isFetching} onRefresh={() => query.refetch()} />
         </>
       )}
+
+      <Suspense fallback={<Skeleton className="h-96 w-full rounded-2xl" />}>
+        <AnalyticsPanel />
+      </Suspense>
     </Page>
   )
 }

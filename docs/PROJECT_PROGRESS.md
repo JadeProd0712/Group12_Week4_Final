@@ -1,6 +1,6 @@
 # ClearTrack: Project Progress and Plan
 
-_Last updated: 2026-11-17 (Welcome + password eye done; next: Document types as data, then 7c)._
+_Last updated: 2026-11-17 (layout fixes, analytics, roster/import/activation/notifications done; next: Document types)._
 
 To resume: read this file, run `git log --oneline`, then continue from **"Next step"** below.
 
@@ -29,7 +29,8 @@ To resume: read this file, run `git log --oneline`, then continue from **"Next s
 | 5 | Frontend kit + shell + student pages | 🟡 **In progress** (see below) |
 | 5b | Fix list 2026-11-17: fixed top bar, "Student" identity, profile photo upload, toasts at top, desktop table bug, sidebar padding, new login, Brevo email | ✅ Done |
 | 6 | Registrar pages: Dashboard, Request queue, Review, History (+CSV), Activity log, Checklists | ✅ Built (not browser-checked yet) |
-| 7c | Roster / import / activation **pages** | ⏳ Not started |
+| 7c | Roster (list, add/edit, record), CSV + XLSX import with preview, import history + rejected CSV, Activate / Forgot / Set password pages, Notifications page | ✅ Built (not browser-checked) |
+| 6b | Layout bugs (sideways overflow, bottom nav off-screen) + registrar analytics (`/api/registrar/analytics/`, charts, `seed_demo_history` / `clear_demo_history`) | ✅ Built |
 | 8 | PWA basics (manifest, icons, offline page) | ⏳ Not started |
 | 9 | End-to-end test of both demo journeys, bug fixes, final report | ⏳ Not started |
 | 10 | Launch screen + Welcome page at `/` (art = `frontend/public/images/cleartrack-welcome-bg.png`, currently a PLACEHOLDER) | ✅ Built (not browser-checked) |
@@ -66,14 +67,33 @@ The registrar pages still show "This page is being built".
 - Email: django-anymail[brevo]. Set `BREVO_API_KEY` + `EMAIL_FROM` in backend/.env; test with `python manage.py send_test_email you@example.com`. See README.
 - Not yet checked in a browser by Claude (the Chrome extension wasn't connected); API checked with curl, 39 backend tests pass, build passes.
 
+## Menu audit (2026-11-17)
+
+| Route | Menu | Status |
+|---|---|---|
+| /student, /student/requests, /student/requests/:id, /student/new, /student/claims | Home, Requests, New request, Claims | real |
+| /student/notifications, /student/profile, /student/help, /student/settings | More | real |
+| /registrar (dashboard + analytics), /registrar/requests, /registrar/requests/:id, /registrar/history | Dashboard, Requests, History | real |
+| /registrar/students, /students/:id, /students/import, /registrar/imports, /imports/:id | Students, Import, Import history | real (was placeholder) |
+| /registrar/activity, /registrar/checklists, /registrar/notifications, /profile, /settings | More | real |
+| /, /login, /activate, /forgot-password, /set-password | public | real (activate/forgot/set were placeholders) |
+
+`npm run check:placeholders` fails if "being built" / "coming soon" text comes back.
+
+**Layout bug causes (confirmed in code):** page grids had no base column template, so a single `auto` track grew to the
+width of long one-line (truncated) text in "Needs attention" → page wider than the phone → mobile browser zoomed out
+and the fixed bottom nav fell below the visible area. Fix: `grid-cols-1` + `minmax(0,1fr)` everywhere, `overflow-x: clip`
+safety net on html/body/#root, dev-only `[overflow]` console warnings (`lib/devOverflowCheck.js`).
+
 ## Next step
 
-1. Check the new registrar pages + Welcome screen in the browser.
-2. **Document types as data** (DocumentType / DocumentFormField / DocumentRequirement with applies_to, snapshot on submit,
-   merged checklist, registrar CRUD page + step editor with student preview, wizard built from config). Do this BEFORE 7c,
-   because it changes the request model. Open question for the registrar: one request with several documents, or one per document?
-3. Phase 7c: Students roster, Import, Import history, then Activate / Forgot password / Set password pages.
-3. Phase 8 PWA, Phase 9 end-to-end test, Phase 10 Launch + Welcome.
+1. **Document types as data** (the big one): DocumentType / DocumentFormField / DocumentRequirement (with applies_to),
+   RequestDocument + snapshot on submit, merged checklist, server validation, archive vs delete, registrar CRUD page +
+   step editor with live student preview, wizard + detail + review rendered from the snapshot, migrate demo requests,
+   update analytics "by document" to use DocumentType. Open question: one request with several documents (planned) or one per document?
+2. Registrar Settings extras: office contact info + default claim instructions stored in the DB (now in config/site.js).
+3. PWA basics, end-to-end test of both journeys.
+4. Brevo: only the key is missing (see README "Email").
 
 ---
 

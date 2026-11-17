@@ -152,3 +152,88 @@ class WorkflowTests(TestCase):
         self.assertEqual(notes["unread"], 1)
         self.client.post("/api/notifications/read/", {"all": True}, format="json")
         self.assertEqual(self.client.get("/api/notifications/").data["unread"], 0)
+
+
+class AnalyticsTests(TestCase):
+    URL = "/api/registrar/analytics/"
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.registrar = User.objects.create_superuser(email="reg2@test.com", password="x", first_name="Rosa")
+        self.student = User.objects.create_user(
+            email="s2@test.com", password="x", role=Role.STUDENT, student_id="023A-20001", category="GRADUATING",
+        )
+
+    def make(self, days_ago, status=Status.SUBMITTED, received_after=None, decided_after=None, closed_after=None, docs=("TOR",)):
+        created = timezone.now() - timedelta(days=days_ago)
+        req = ClearanceRequest.objects.create(
+            student=self.student, request_type="DOCUMENT_REQUEST", category="GRADUATING", status=status, documents=list(docs),
+        )
+        fields = {"created_at": created}
+        if received_after is not None:
+            fields["received_at"] = created + timedelta(days=received_after)
+        if decided_after is not None:
+            fields["decided_at"] = created + timedelta(days=decided_after)
+        if closed_after is not None:
+            fields["closed_at"] = created + timedelta(days=closed_after)
+        ClearanceRequest.objects.filter(pk=req.pk).update(**fields)
+        return req
+
+    def test_registrar_only_and_range_validation(self):
+        self.assertEqual(self.client.get(self.URL).status_code, 401)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get(self.URL).status_code, 403)
+        self.client.force_authenticate(self.registrar)
+        self.assertEqual(self.client.get(self.URL, {"range": "1y"}).status_code, 400)
+        self.assertEqual(self.client.get(self.URL, {"range": "7d"}).status_code, 200)
+
+    def test_zero_filled_series_and_previous_period(self):
+        self.make(1)
+        self.make(2)
+        self.make(3, docs=("TOR", "GOOD_MORAL"))
+        self.make(10)  # previous 7-day window
+        self.client.force_authenticate(self.registrar)
+        data = self.client.get(self.URL, {"range": "7d"}).data
+        self.assertEqual(len(data["series"]), 7)  # every day present, even empty ones
+        self.assertEqual(sum(d["submitted"] for d in data["series"]), 3)
+        self.assertEqual(data["kpis"]["submitted"]["value"], 3)
+        self.assertEqual(data["kpis"]["submitted"]["previous"], 1)
+        self.assertEqual(data["kpis"]["submitted"]["change"], 200)  # 1 → 3 = +200%
+        tor = next(d for d in data["by_document"] if d["label"].startswith("Transcript"))
+        self.assertEqual(tor["count"], 3)
+        self.assertEqual(sum(d["count"] for d in data["by_weekday"]), 3)
+
+    def test_stage_durations_and_slowest(self):
+        # received after 1 day, approved 2 days later, claimed 5 days after approval
+        self.make(20, Status.CLAIMED, received_after=1, decided_after=3, closed_after=8)
+        self.client.force_authenticate(self.registrar)
+        data = self.client.get(self.URL, {"range": "30d"}).data
+        stages = {s["key"]: s["days"] for s in data["turnaround"]["stages"]}
+        self.assertEqual(stages, {"receive": 1.0, "decide": 2.0, "release": 5.0})
+        self.assertEqual(data["turnaround"]["slowest"], "release")
+        self.assertEqual(data["turnaround"]["overall_days"], 8.0)
+
+    def test_csv_export(self):
+        self.make(1)
+        self.client.force_authenticate(self.registrar)
+        res = self.client.get(self.URL, {"range": "30d", "export": "csv"})
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("Requests submitted", res.content.decode("utf-8-sig"))
+
+    def test_demo_history_commands(self):
+        from django.core.management import call_command
+        from io import StringIO
+
+        with self.settings(DEBUG=True):
+            call_command("seed_demo_history", count=15, stdout=StringIO())
+            self.assertEqual(ClearanceRequest.objects.filter(is_demo=True).count(), 15)
+            demo = ClearanceRequest.objects.filter(is_demo=True).first()
+            self.assertTrue(demo.reference.startswith("CT-DEMO-"))
+            call_command("clear_demo_history", stdout=StringIO())
+            self.assertFalse(ClearanceRequest.objects.filter(is_demo=True).exists())
+        with self.settings(DEBUG=False):
+            from django.core.management.base import CommandError
+
+            with self.assertRaises(CommandError):
+                call_command("seed_demo_history", stdout=StringIO())

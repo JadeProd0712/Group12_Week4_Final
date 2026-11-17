@@ -107,6 +107,9 @@ class ClearanceRequest(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     claim_date = models.DateField(null=True, blank=True)
 
+    # Fake history for charts (python manage.py seed_demo_history). Removed by clear_demo_history.
+    is_demo = models.BooleanField(default=False, db_index=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     received_at = models.DateTimeField(null=True, blank=True)
@@ -120,6 +123,8 @@ class ClearanceRequest(models.Model):
     @property
     def reference(self):
         """Short code people can read out loud at the counter, e.g. CT-2026-00012."""
+        if self.is_demo:
+            return f"CT-DEMO-{self.pk:05d}"  # fake chart data is always recognizable
         year = self.created_at.year if self.created_at else ""
         return f"CT-{year}-{self.pk:05d}"
 

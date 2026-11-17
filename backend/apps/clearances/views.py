@@ -333,3 +333,40 @@ class RegistrarSearchView(APIView):
                 "requests": RequestListSerializer(reqs, many=True).data,
             })
         return Response({"students": results})
+
+
+class RegistrarAnalyticsView(APIView):
+    """GET /api/registrar/analytics/?range=7d|30d|90d  (add &export=csv for a summary download)"""
+
+    permission_classes = REGISTRAR
+
+    def get(self, request):
+        from .analytics import RANGES, get_analytics
+
+        range_key = request.query_params.get("range", "30d")
+        if range_key not in RANGES:
+            return Response({"range": ["Use 7d, 30d or 90d."]}, status=400)
+        data = get_analytics(range_key)
+        if request.query_params.get("export") != "csv":
+            return Response(data)
+        out = io.StringIO()
+        w = csv.writer(out)
+        w.writerow(["ClearTrack summary", f"{data['start']} to {data['end']}"])
+        w.writerow([])
+        w.writerow(["Measure", "This period", "Previous period", "Change %"])
+        for key, label in (("submitted", "Requests submitted"), ("claimed", "Requests claimed"),
+                           ("rejected", "Requests rejected"), ("avg_turnaround_days", "Average days to claim")):
+            k = data["kpis"][key]
+            w.writerow([label, k["value"] if k["value"] is not None else "", k["previous"] if k["previous"] is not None else "",
+                        k["change"] if k["change"] is not None else ""])
+        w.writerow([])
+        w.writerow(["Date", "Submitted", "Claimed"])
+        for row in data["series"]:
+            w.writerow([row["date"], row["submitted"], row["claimed"]])
+        w.writerow([])
+        w.writerow(["Document", "Requests"])
+        for row in data["by_document"]:
+            w.writerow([row["label"], row["count"]])
+        response = HttpResponse("﻿" + out.getvalue(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="cleartrack-summary-{range_key}-{data["end"]}.csv"'
+        return response
