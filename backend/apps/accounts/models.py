@@ -93,6 +93,9 @@ class User(AbstractUser):
     )
     is_email_verified = models.BooleanField(default=False)
     activated_at = models.DateTimeField(null=True, blank=True)
+    # Set when the registrar issues a temporary password: the user must choose their own
+    # password before they can use anything else (enforced on the server, see auth.py).
+    must_change_password = models.BooleanField(default=False)
     # Profile picture (optional). Always a cleaned 512x512 WebP, see avatars.py.
     avatar = models.ImageField(upload_to=avatar_upload_path, blank=True)
 

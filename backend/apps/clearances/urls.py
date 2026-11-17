@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.accounts import roster_views as roster
+from apps.accounts.temp_password_views import TemporaryPasswordView
 from apps.activity_logs.views import ActivityListView
 from apps.dashboard import views as pings
 
@@ -46,6 +47,7 @@ urlpatterns = [
     path("registrar/students/<int:pk>/disable/", roster.StudentToggleView.as_view(enable=False)),
     path("registrar/students/<int:pk>/enable/", roster.StudentToggleView.as_view(enable=True)),
     path("registrar/students/<int:pk>/send-link/", roster.StudentSendLinkView.as_view()),
+    path("registrar/students/<int:pk>/temporary-password/", TemporaryPasswordView.as_view()),
     path("registrar/imports/", roster.ImportBatchListView.as_view()),
     path("registrar/imports/<int:pk>/", roster.ImportBatchDetailView.as_view()),
     path("registrar/imports/<int:pk>/rejected.csv", roster.ImportRejectedCsvView.as_view()),

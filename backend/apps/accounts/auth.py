@@ -31,3 +31,38 @@ def clear_refresh_cookie(response):
 
 def get_refresh_cookie(request):
     return request.COOKIES.get(settings.AUTH_COOKIE["NAME"])
+
+
+# --- Temporary-password gate ------------------------------------------------------
+
+from rest_framework.exceptions import PermissionDenied  # noqa: E402
+from rest_framework_simplejwt.authentication import JWTAuthentication  # noqa: E402
+
+PASSWORD_CHANGE_REQUIRED = "password_change_required"
+# The ONLY endpoints a user with a temporary password may call:
+GATE_ALLOWED = ("/api/auth/me/", "/api/auth/change-password-required/", "/api/auth/logout/", "/api/auth/refresh/")
+
+
+class PasswordChangeRequired(PermissionDenied):
+    default_detail = "Set a new password first."
+    default_code = PASSWORD_CHANGE_REQUIRED
+
+
+class GatedJWTAuthentication(JWTAuthentication):
+    """
+    Normal JWT login, plus one rule enforced on the SERVER (not just hidden in React):
+    after the registrar issues a temporary password, the student can only read their own
+    profile and set a new password. Every other endpoint answers 403 with
+    code "password_change_required", which the app uses to show the Set-new-password page.
+    """
+
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is not None:
+            user = result[0]
+            if getattr(user, "must_change_password", False):
+                path = request.path
+                allowed = path in GATE_ALLOWED and (path != "/api/auth/me/" or request.method == "GET")
+                if not allowed:
+                    raise PasswordChangeRequired()
+        return result

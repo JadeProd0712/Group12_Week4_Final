@@ -173,7 +173,8 @@ AUTH_PASSWORD_VALIDATORS = [
 # ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        # JWT + the "must change temporary password" gate (apps/accounts/auth.py)
+        "apps.accounts.auth.GatedJWTAuthentication",
     ),
     # Every endpoint requires login unless a view says otherwise (AllowAny).
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),

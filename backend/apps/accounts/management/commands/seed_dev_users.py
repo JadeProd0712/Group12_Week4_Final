@@ -9,6 +9,7 @@ For accounts + demo requests, run `python manage.py seed_demo` instead.
 """
 
 from django.conf import settings
+from django.utils import timezone
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts.models import Role, User
@@ -63,6 +64,7 @@ class Command(BaseCommand):
             )
             if activate:
                 user.set_password(DEV_PASSWORD)
+                user.activated_at = user.activated_at or timezone.now()  # demo accounts count as activated
             else:
                 user.set_unusable_password()
             user.full_clean()

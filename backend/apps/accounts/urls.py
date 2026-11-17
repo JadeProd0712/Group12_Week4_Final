@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import profile_views, views
+from . import profile_views, temp_password_views, views
 
 urlpatterns = [
     path("login/", views.LoginView.as_view(), name="auth-login"),
@@ -10,6 +10,7 @@ urlpatterns = [
     path("me/avatar/", views.AvatarView.as_view(), name="auth-me-avatar"),
     path("me/email/", profile_views.RegistrarEmailView.as_view(), name="auth-me-email"),
     path("me/email/request/", profile_views.StudentEmailRequestView.as_view(), name="auth-me-email-request"),
+    path("change-password-required/", temp_password_views.ChangePasswordRequiredView.as_view(), name="auth-change-required"),
     path("me/email/confirm/", profile_views.EmailConfirmView.as_view(), name="auth-me-email-confirm"),
     path("activation/", views.ActivationRequestView.as_view(), name="auth-activation"),
     path("password/forgot/", views.ForgotPasswordView.as_view(), name="auth-password-forgot"),
