@@ -11,6 +11,7 @@ import ProtectedRoute from './ProtectedRoute'
 const RequestLink = lazy(() => import('@/pages/public/RequestLink'))
 const SetPassword = lazy(() => import('@/pages/public/SetPassword'))
 const ConfirmEmail = lazy(() => import('@/pages/public/ConfirmEmail'))
+const ChangeRequiredPassword = lazy(() => import('@/pages/public/ChangeRequiredPassword'))
 const StudentHome = lazy(() => import('@/pages/student/Home'))
 const MyRequests = lazy(() => import('@/pages/student/MyRequests'))
 const RequestDetail = lazy(() => import('@/pages/student/RequestDetail'))
@@ -44,6 +45,7 @@ export default function AppRouter() {
       <Route path="/forgot-password" element={<RequestLink key="reset" mode="reset" />} />
       <Route path="/set-password" element={<SetPassword />} />
       <Route path="/confirm-email" element={<ConfirmEmail />} />
+      <Route path="/change-password" element={<ChangeRequiredPassword />} />
 
       <Route element={<ProtectedRoute role="STUDENT" />}>
         <Route path="/student" element={<AppShell />}>

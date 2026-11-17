@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { GraduationCap } from 'lucide-react'
 import WelcomeScreen from '@/components/welcome/WelcomeScreen'
-import { homeFor } from '@/config/roles'
+import { landingFor } from '@/config/roles'
 import { site } from '@/config/site'
 import { useAuth } from '@/hooks/useAuth'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -49,7 +49,7 @@ export default function Welcome() {
     return () => clearTimeout(timer)
   }, [launching])
 
-  if (status === 'authenticated' && user) return <Navigate to={homeFor(user.role)} replace />
+  if (status === 'authenticated' && user) return <Navigate to={landingFor(user)} replace />
 
   // While the session check runs, the launch screen doubles as the loading screen.
   const showLaunch = launching || status === 'loading'

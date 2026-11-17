@@ -10,7 +10,7 @@ import { Logo } from '@/components/common/Brand'
 import { PasswordField, TextField } from '@/components/common/FormField'
 import FullPageLoader from '@/components/common/FullPageLoader'
 import LoadingButton from '@/components/common/LoadingButton'
-import { homeFor } from '@/config/roles'
+import { landingFor } from '@/config/roles'
 import { site } from '@/config/site'
 import { STATUS, TRACK } from '@/config/status'
 import { STUDENT_ID_EXAMPLE, normalizeIdentifier } from '@/config/studentId'
@@ -79,7 +79,7 @@ export default function Login() {
 
   // While checking for an existing session, don't flash the form
   if (status === 'loading') return <FullPageLoader />
-  if (status === 'authenticated' && user) return <Navigate to={homeFor(user.role)} replace />
+  if (status === 'authenticated' && user) return <Navigate to={landingFor(user)} replace />
 
   return (
     <div className="min-h-svh overflow-x-clip bg-surface md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">

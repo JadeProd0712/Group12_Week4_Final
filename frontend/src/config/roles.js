@@ -7,3 +7,8 @@ export const ROLE_HOME = {
 export function homeFor(role) {
   return ROLE_HOME[role] ?? '/'
 }
+
+/** Where to go after logging in (a temporary password must be replaced first). */
+export function landingFor(user) {
+  return user?.must_change_password ? '/change-password' : homeFor(user?.role)
+}

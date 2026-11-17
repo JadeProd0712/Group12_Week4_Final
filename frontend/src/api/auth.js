@@ -58,6 +58,13 @@ export const requestEmailChange = (body) => api.post('/auth/me/email/request/', 
 export const cancelEmailChange = () => api.delete('/auth/me/email/request/').then((r) => r.data)
 export const confirmEmailChange = (token) => api.post('/auth/me/email/confirm/', { token }).then((r) => r.data)
 
+/** Student: replace the registrar's temporary password (returns the user + a fresh access token). */
+export async function changeRequiredPassword(body) {
+  const { data } = await api.post('/auth/change-password-required/', body)
+  setAccessToken(data.access)
+  return data
+}
+
 /** Turns any login error into a safe, friendly message (never reveals if an account exists). */
 export function describeLoginError(error) {
   if (!error?.response) return describeNoResponse(error)

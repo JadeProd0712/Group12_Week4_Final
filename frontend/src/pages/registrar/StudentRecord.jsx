@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Ban, CheckCircle2, FileText, IdCard, Pencil, Send } from 'lucide-react'
+import { Ban, CheckCircle2, FileText, IdCard, KeyRound, Pencil, Send } from 'lucide-react'
 import { fetchQueue, fetchStudent } from '@/api/clearance'
 import { Avatar } from '@/components/common/Brand'
 import { Page, PageHeader, SectionCard } from '@/components/common/Page'
@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from '@/components/common/States'
 import StatusBadge from '@/components/common/StatusBadge'
 import { DetailList, RequestCardList } from '@/components/requests/RequestParts'
 import { StudentFormSheet, useStudentActions } from '@/components/students/StudentParts'
+import TemporaryPassword from '@/components/students/TemporaryPassword'
 import { CATEGORIES } from '@/config/status'
 import { formatDateTime } from '@/lib/format'
 import { btn, card } from '@/lib/styles'
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils'
 export default function StudentRecord() {
   const { id } = useParams()
   const [editing, setEditing] = useState(false)
+  const [tempOpen, setTempOpen] = useState(false)
   const actions = useStudentActions()
   const query = useQuery({ queryKey: ['student', id], queryFn: () => fetchStudent(id) })
   const requests = useQuery({
@@ -66,10 +68,16 @@ export default function StudentRecord() {
           <p className="truncate text-slate">{s.email}</p>
           <StatusBadge account={s.account_status} size="lg" className="mt-2" />
         </div>
-        <div className="flex flex-col gap-2 sm:items-end">
+        {/* phones: actions stack full width · larger screens: a right-aligned column */}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-stretch">
           {!disabled && (
             <button type="button" className={btn.outline} onClick={() => actions.openLink(s)}>
               <Send className="size-4" aria-hidden /> {s.account_status === 'NOT_ACTIVATED' ? 'Send activation link' : 'Send reset link'}
+            </button>
+          )}
+          {s.account_status === 'ACTIVE' && (
+            <button type="button" className={btn.outline} onClick={() => setTempOpen(true)}>
+              <KeyRound className="size-4" aria-hidden /> New password
             </button>
           )}
           <button type="button" className={disabled ? btn.outline : btn.dangerOutline} onClick={() => actions.openToggle(s)}>
@@ -111,6 +119,7 @@ export default function StudentRecord() {
       </SectionCard>
 
       <StudentFormSheet open={editing} student={s} onClose={() => setEditing(false)} />
+      <TemporaryPassword open={tempOpen} student={s} onClose={() => setTempOpen(false)} />
       {actions.dialogs}
     </Page>
   )

@@ -75,6 +75,8 @@ export const createStudent = (body) => post('/registrar/students/', body)
 export const updateStudent = (id, body) => patch(`/registrar/students/${id}/`, body)
 export const setStudentEnabled = (id, enabled) => post(`/registrar/students/${id}/${enabled ? 'enable' : 'disable'}/`)
 export const sendStudentLink = (id) => post(`/registrar/students/${id}/send-link/`)
+/** Registrar: a one-time temporary password for a student (shown once). */
+export const issueTemporaryPassword = (id, currentPassword) => post(`/registrar/students/${id}/temporary-password/`, { current_password: currentPassword })
 export function importStudents(file, { preview }) {
   const form = new FormData()
   form.append('file', file)

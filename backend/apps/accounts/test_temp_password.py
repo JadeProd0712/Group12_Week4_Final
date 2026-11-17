@@ -74,7 +74,7 @@ class TemporaryPasswordTests(TestCase):
         self.assertEqual(s.get("/api/auth/me/").status_code, 200)
         blocked = s.get("/api/student/summary/")
         self.assertEqual(blocked.status_code, 403)
-        self.assertEqual(blocked.data["detail"].code, "password_change_required")
+        self.assertEqual(blocked.data["code"], "password_change_required")
         self.assertEqual(s.patch("/api/auth/me/", {"first_name": "X"}, format="json").status_code, 403)
 
         # rules on the new password

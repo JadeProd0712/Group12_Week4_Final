@@ -64,5 +64,6 @@ class GatedJWTAuthentication(JWTAuthentication):
                 path = request.path
                 allowed = path in GATE_ALLOWED and (path != "/api/auth/me/" or request.method == "GET")
                 if not allowed:
-                    raise PasswordChangeRequired()
+                    # body: {"detail": "...", "code": "password_change_required"}
+                    raise PasswordChangeRequired({"detail": PasswordChangeRequired.default_detail, "code": PASSWORD_CHANGE_REQUIRED})
         return result
