@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Mail, MapPin, Phone } from 'lucide-react'
 import { Logo } from '@/components/common/Brand'
-import { site } from '@/config/site'
+import { useSite } from '@/hooks/useSite'
 import { ease, stagger } from '@/lib/motion'
 import { btn } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -13,15 +13,16 @@ import { cn } from '@/lib/utils'
  * Same look as Login: phones = one column; tablet/desktop = campus photo panel + content.
  */
 export default function AuthLayout({ title, panelTitle, panelText, back = { to: '/login', label: 'Back to log in' }, children }) {
+  const site = useSite() // office details from the server (the registrar can edit them)
   const reduceMotion = useReducedMotion()
   useEffect(() => {
     document.title = `${title} | ${site.name}`
-  }, [title])
+  }, [title, site.name])
 
   return (
     <div className="min-h-svh bg-surface md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <aside className="relative hidden overflow-hidden bg-navy text-white md:flex md:flex-col md:p-10 lg:p-12">
-        <img src="/images/login-bg.jpg" alt="" aria-hidden className="absolute inset-0 size-full object-cover" />
+        <img src="/images/login-bg.png" alt="" aria-hidden className="absolute inset-0 size-full object-cover" />
         <div aria-hidden className="absolute inset-0 bg-linear-to-br from-navy/95 via-navy/88 to-ocean/80" />
         <div className="relative">
           <Logo tone="light" />
@@ -61,6 +62,7 @@ export default function AuthLayout({ title, panelTitle, panelText, back = { to: 
 
 /** "Can't activate? Ask the registrar" — the human fallback, with the office contacts. */
 export function AskRegistrar({ className }) {
+  const site = useSite() // office details from the server (the registrar can edit them)
   // TODO: confirm these contact details with the Registrar's Office.
   return (
     <div className={cn('rounded-2xl border border-line bg-white p-4 text-sm', className)}>

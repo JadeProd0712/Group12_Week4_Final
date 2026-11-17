@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ChevronDown, CircleHelp, Clock, Mail, MapPin, Phone } from 'lucide-react'
 import { Page, PageHeader, SectionCard } from '@/components/common/Page'
 import { STATUS, TONE, TRACK } from '@/config/status'
-import { site } from '@/config/site'
+import { useSite } from '@/hooks/useSite'
 import { cn } from '@/lib/utils'
 
 const FAQ = [
@@ -34,6 +34,7 @@ const FAQ = [
 ]
 
 export default function Help() {
+  const site = useSite() // office details from the server (the registrar can edit them)
   const [open, setOpen] = useState(0)
   return (
     <Page width="form">

@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { Clock, FileCheck, GraduationCap, LifeBuoy, LogIn, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react'
 import { Dialog, Sheet } from '@/components/common/Overlay'
-import { site } from '@/config/site'
+import { site as brand } from '@/config/site'
+import { useSite } from '@/hooks/useSite'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { fadeUp, stagger } from '@/lib/motion'
 import { btn } from '@/lib/styles'
@@ -94,8 +95,8 @@ export function WelcomeBranding() {
         <GraduationCap className="size-6 text-white" />
       </span>
       <span className="leading-tight [text-shadow:0_1px_6px_rgb(11_58_79/0.6)]">
-        <span className="block text-lg font-extrabold text-white">{site.name}</span>
-        <span className="block text-xs font-medium text-white">{site.tagline}</span>
+        <span className="block text-lg font-extrabold text-white">{brand.name}</span>
+        <span className="block text-xs font-medium text-white">{brand.tagline}</span>
       </span>
     </motion.header>
   )
@@ -106,7 +107,7 @@ export function WelcomeHeading() {
     <motion.div variants={fadeUp}>
       <p className="text-lg font-semibold text-slate">Welcome to</p>
       <h1 className="relative mt-1 inline-block text-[2.6rem] leading-none font-extrabold tracking-[-0.02em] text-navy">
-        {site.name}
+        {brand.name}
         {/* gold underline accent */}
         <span aria-hidden className="absolute -bottom-2.5 left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-gold" />
       </h1>
@@ -148,6 +149,7 @@ export function WelcomeFeatures() {
 
 /** "Need help?": Registrar's Office contacts. Bottom sheet on phones, centered dialog on larger screens. */
 function HelpOverlay({ open, onClose }) {
+  const site = useSite() // office details from the server (the registrar can edit them)
   const isDesktop = useMediaQuery('(min-width: 768px)')
   // TODO: confirm these contact details with the Registrar's Office (taken from the Request Slip).
   const rows = [

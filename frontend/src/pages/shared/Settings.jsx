@@ -10,6 +10,8 @@ import { PasswordField } from '@/components/common/FormField'
 import LoadingButton from '@/components/common/LoadingButton'
 import { Page, PageHeader, SectionCard } from '@/components/common/Page'
 import PasswordStrength from '@/components/common/PasswordStrength'
+import OfficeSettings from '@/components/profile/OfficeSettings'
+import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { applyFieldErrors, describeError } from '@/lib/errors'
 
@@ -26,6 +28,7 @@ const PREF_KEY = 'cleartrack:toast-updates'
 /** Settings (both roles): change password + a per-device preference. */
 export default function Settings() {
   const toast = useToast()
+  const { user } = useAuth()
   const [liveToasts, setLiveToasts] = useState(() => {
     try {
       return localStorage.getItem(PREF_KEY) !== 'off'
@@ -78,6 +81,8 @@ export default function Settings() {
           </LoadingButton>
         </form>
       </SectionCard>
+
+      {user.role === 'REGISTRAR' && <OfficeSettings />}
 
       <SectionCard title="Notifications" icon={Bell}>
         <Switch

@@ -14,7 +14,7 @@ import StatusTracker from '@/components/common/StatusTracker'
 import { Checklist, DetailList, HistoryTimeline, RequestDocumentsList, answerRows } from '@/components/requests/RequestParts'
 import PrintableSlip from '@/components/requests/PrintableSlip'
 import { TONE, statusMeta } from '@/config/status'
-import { site } from '@/config/site'
+import { useSite } from '@/hooks/useSite'
 import { live } from '@/hooks/useData'
 import { useToast } from '@/hooks/useToast'
 import { describeError } from '@/lib/errors'
@@ -23,6 +23,7 @@ import { btn, card } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 export default function RequestDetail() {
+  const site = useSite() // office details from the server (the registrar can edit them)
   const { id } = useParams()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -116,7 +117,10 @@ export default function RequestDetail() {
               </div>
             </div>
             <ul className="mt-4 space-y-1 text-sm text-white/90">
-              <li>· Bring a valid school ID and your reference number {r.reference}.</li>
+              <li>· {site.claimInstructions || 'Bring a valid school ID.'} Your reference number is {r.reference}.</li>
+              {r.documents.filter((d) => d.claim_instructions).map((d) => (
+                <li key={d.id}>· {d.name}: {d.claim_instructions}</li>
+              ))}
               <li>· Go to the {site.office}, {site.hours}.</li>
               {r.amount && <li>· Amount: {formatMoney(r.amount)}{r.or_number && ` (OR# ${r.or_number})`}</li>}
             </ul>

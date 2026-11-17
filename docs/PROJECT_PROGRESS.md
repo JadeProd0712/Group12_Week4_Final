@@ -1,6 +1,6 @@
 # ClearTrack: Project Progress and Plan
 
-_Last updated: 2026-11-17 (document types as data done; next: browser check, registrar settings extras, PWA, end-to-end)._
+_Last updated: 2026-11-17 (all planned features built; next: browser check + real photos + registrar demo)._
 
 To resume: read this file, run `git log --oneline`, then continue from **"Next step"** below.
 
@@ -31,7 +31,7 @@ To resume: read this file, run `git log --oneline`, then continue from **"Next s
 | 6 | Registrar pages: Dashboard, Request queue, Review, History (+CSV), Activity log, Checklists | ✅ Built (not browser-checked yet) |
 | 7c | Roster (list, add/edit, record), CSV + XLSX import with preview, import history + rejected CSV, Activate / Forgot / Set password pages, Notifications page | ✅ Built (not browser-checked) |
 | 6b | Layout bugs (sideways overflow, bottom nav off-screen) + registrar analytics (`/api/registrar/analytics/`, charts, `seed_demo_history` / `clear_demo_history`) | ✅ Built |
-| 8 | PWA basics (manifest, icons, offline page) | ⏳ Not started |
+| 8 | PWA basics: manifest, ClearTrack icons/favicon, offline page, service worker (production only, never caches /api) | ✅ Done |
 | 11 | **Document types as data**: models + snapshot + merge + server validation + registrar list/editor with Student view + data-driven wizard; 16 seeded types from the Request Slip / graduation form (DRAFT, confirm with registrar); old requests migrated | ✅ Built (API tested, 52 backend tests) |
 | 9 | End-to-end test of both demo journeys, bug fixes, final report | ⏳ Not started |
 | 10 | Launch screen + Welcome page at `/` (art = `frontend/public/images/cleartrack-welcome-bg.png`, currently a PLACEHOLDER) | ✅ Built (not browser-checked) |
@@ -67,6 +67,49 @@ The registrar pages still show "This page is being built".
 - Login redesigned (photo panel `public/images/login-bg.jpg` is a PLACEHOLDER, replace with the real campus photo).
 - Email: django-anymail[brevo]. Set `BREVO_API_KEY` + `EMAIL_FROM` in backend/.env; test with `python manage.py send_test_email you@example.com`. See README.
 - Not yet checked in a browser by Claude (the Chrome extension wasn't connected); API checked with curl, 39 backend tests pass, build passes.
+
+## How to add a document type (demo for the registrar)
+
+1. Log in as the registrar → More / sidebar → **Document types** → **New document type**.
+2. Basics: name, short description, icon, who can request it, copy options, max copies.
+3. Form fields: **Add question** (type: short text, dropdown, date, file …). Same key on two documents = asked once.
+4. Requirements: **Add requirement** (signature / document / value, who signs it, graduating-only if needed).
+5. Fee & claim: fee, OR number needed, claim instructions. Watch the **Student view** while you type.
+6. **Create document type** → log in as a student → New request: it's there with its own form and checklist.
+Editing later creates a new version; submitted requests keep their own copy (snapshot). Used types can only be archived.
+Dev database backup from before this change: `backend/db.sqlite3.backup-before-document-types`.
+
+## Menu audit (2026-11-17)
+
+| Route | Menu | Status |
+|---|---|---|
+| /student, /student/requests, /student/requests/:id, /student/new, /student/claims | Home, Requests, New request, Claims | real |
+| /student/notifications, /student/profile, /student/help, /student/settings | More | real |
+| /registrar (dashboard + analytics), /registrar/requests, /registrar/requests/:id, /registrar/history | Dashboard, Requests, History | real |
+| /registrar/students, /students/:id, /students/import, /registrar/imports, /imports/:id | Students, Import, Import history | real (was placeholder) |
+| /registrar/activity, /registrar/document-types (+ /new, /:id), /registrar/notifications, /profile, /settings | More | real (Checklists page replaced by Document types) |
+| /, /login, /activate, /forgot-password, /set-password | public | real (activate/forgot/set were placeholders) |
+
+`npm run check:placeholders` fails if "being built" / "coming soon" text comes back.
+
+**Layout bug causes (confirmed in code):** page grids had no base column template, so a single `auto` track grew to the
+width of long one-line (truncated) text in "Needs attention" → page wider than the phone → mobile browser zoomed out
+and the fixed bottom nav fell below the visible area. Fix: `grid-cols-1` + `minmax(0,1fr)` everywhere, `overflow-x: clip`
+safety net on html/body/#root, dev-only `[overflow]` console warnings (`lib/devOverflowCheck.js`).
+
+## Done 2026-11-17 (later session)
+- CSV exports: server was fine; error messages now tell offline / server down / app error apart; Content-Disposition exposed; CSV formula-injection escaping (`core/csv_safe.py`); export tests.
+- Analytics: bars when data is sparse, readable document bars, unclipped weekday chart, donut %, turnaround needs ≥ 3 samples.
+- Login: phone hero (campus photo, overlay, white welcome text, progress badge, SVG curve, overlapping card, leading field icons). `login-bg.jpg` is STILL the drawn placeholder.
+- Profile editing (both roles): names; registrar email change with password; student email change via confirmation link (`/confirm-email`); roster fields locked on the server; full_name never shows the email.
+- Brevo connected (`BREVO_HTTP_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` in backend/.env, v3 key). Test + activation/reset/password-changed emails accepted by Brevo. Email failures never reveal whether an ID exists.
+- Office details (phone, email, address, hours, default claim instructions) stored in the DB (`core.SiteSettings`), edited in registrar Settings, read by students via `useSite()`.
+
+## Next step
+
+1. Browser check of everything at 360 / 768 / 1280 (Claude's browser extension was not connected).
+2. Replace `frontend/public/images/login-bg.jpg` and `cleartrack-welcome-bg.png` with real photos.
+3. End-to-end demo run of both journeys with the registrar; confirm seeded document types and contacts.
 
 ## How to add a document type (demo for the registrar)
 

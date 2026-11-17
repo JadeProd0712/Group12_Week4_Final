@@ -8,7 +8,7 @@ import { ListSkeleton } from '@/components/common/Skeleton'
 import { EmptyState, ErrorState } from '@/components/common/States'
 import StatusBadge from '@/components/common/StatusBadge'
 import { RequestTypeIcon } from '@/components/requests/RequestParts'
-import { site } from '@/config/site'
+import { useSite } from '@/hooks/useSite'
 import { live } from '@/hooks/useData'
 import { formatDate, formatLongDate, formatMoney } from '@/lib/format'
 import { fadeUp, stagger } from '@/lib/motion'
@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 
 /** Claims: documents ready to pick up (with claim date + what to bring), then past claims. */
 export default function Claims() {
+  const site = useSite() // office details from the server (the registrar can edit them)
   const ready = useQuery({ queryKey: ['my-requests', 'ready'], queryFn: () => fetchMyRequests({ status: 'READY_FOR_CLAIM', page_size: 50 }), ...live })
   const claimed = useQuery({ queryKey: ['my-requests', 'claimed'], queryFn: () => fetchMyRequests({ status: 'CLAIMED', page_size: 50 }) })
 
