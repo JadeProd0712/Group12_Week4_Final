@@ -45,6 +45,19 @@ export async function uploadAvatar(blob, filename = 'avatar.jpg') {
 }
 export const deleteAvatar = () => api.delete('/auth/me/avatar/').then((r) => r.data)
 
+/** Profile editing (both roles). Each returns the updated user. */
+export const updateMyName = (body) => api.patch('/auth/me/', body).then((r) => r.data)
+/** Registrar: change email now (keeps this device signed in, other devices are signed out). */
+export async function changeMyEmailNow(body) {
+  const { data } = await api.patch('/auth/me/email/', body)
+  setAccessToken(data.access)
+  return data
+}
+/** Student: send a confirmation link to the new address; cancel a pending change. */
+export const requestEmailChange = (body) => api.post('/auth/me/email/request/', body).then((r) => r.data)
+export const cancelEmailChange = () => api.delete('/auth/me/email/request/').then((r) => r.data)
+export const confirmEmailChange = (token) => api.post('/auth/me/email/confirm/', { token }).then((r) => r.data)
+
 /** Turns any login error into a safe, friendly message (never reveals if an account exists). */
 export function describeLoginError(error) {
   if (!error?.response) return describeNoResponse(error)

@@ -47,6 +47,11 @@ export default function Dashboard() {
         <p className="relative text-sm font-medium text-white/85">{greeting()},</p>
         {/* never the raw email: the name, or "Registrar" if the account has no name */}
         <h1 className="relative mt-0.5 truncate text-2xl font-extrabold sm:text-3xl">{user.first_name?.trim() || 'Registrar'}</h1>
+        {!user.has_name && (
+          <Link to="/registrar/profile" className="relative mt-1 inline-flex text-sm font-semibold text-gold underline-offset-2 hover:underline">
+            Add your name
+          </Link>
+        )}
         <p className="relative mt-1 text-white/90">
           {data ? `${data.active_total} open request${data.active_total === 1 ? '' : 's'} · ${data.claimed_this_month} claimed this month` : 'Registrar’s Office'}
         </p>

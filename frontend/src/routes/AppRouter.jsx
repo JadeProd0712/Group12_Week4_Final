@@ -10,6 +10,7 @@ import ProtectedRoute from './ProtectedRoute'
 // Pages load only when opened (lighter on mobile data)
 const RequestLink = lazy(() => import('@/pages/public/RequestLink'))
 const SetPassword = lazy(() => import('@/pages/public/SetPassword'))
+const ConfirmEmail = lazy(() => import('@/pages/public/ConfirmEmail'))
 const StudentHome = lazy(() => import('@/pages/student/Home'))
 const MyRequests = lazy(() => import('@/pages/student/MyRequests'))
 const RequestDetail = lazy(() => import('@/pages/student/RequestDetail'))
@@ -42,6 +43,7 @@ export default function AppRouter() {
       <Route path="/activate" element={<RequestLink key="activate" mode="activate" />} />
       <Route path="/forgot-password" element={<RequestLink key="reset" mode="reset" />} />
       <Route path="/set-password" element={<SetPassword />} />
+      <Route path="/confirm-email" element={<ConfirmEmail />} />
 
       <Route element={<ProtectedRoute role="STUDENT" />}>
         <Route path="/student" element={<AppShell />}>
