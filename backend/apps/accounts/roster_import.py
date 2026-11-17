@@ -7,11 +7,15 @@ Rules:
   so the registrar can export them, fix the file and upload again.
 - `preview=True` checks everything without saving anything.
 
-Excel users: File → Save As → "CSV UTF-8". (XLSX would need an extra package.)
+Accepts .csv and .xlsx. XLSX is read with Python's standard library only (an .xlsx file
+is a ZIP of XML files), so no extra package is needed. Only the FIRST sheet is read.
 """
 
 import csv
 import io
+import re
+import zipfile
+from xml.etree import ElementTree
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -55,25 +59,81 @@ def _normalize_header(name):
     return ALIASES.get(key, key)
 
 
+XLSX_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+REL_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+
+
+def _column_index(ref):
+    """'C7' → 2 (zero-based column number)."""
+    letters = re.match(r"[A-Z]+", ref).group(0)
+    number = 0
+    for ch in letters:
+        number = number * 26 + (ord(ch) - 64)
+    return number - 1
+
+
+def _xlsx_table(raw):
+    """First sheet of an .xlsx file as a list of rows (lists of strings)."""
+    try:
+        book = zipfile.ZipFile(io.BytesIO(raw))
+        shared = []
+        if "xl/sharedStrings.xml" in book.namelist():
+            root = ElementTree.fromstring(book.read("xl/sharedStrings.xml"))
+            for item in root.findall("m:si", XLSX_NS):
+                shared.append("".join(t.text or "" for t in item.iter(f"{{{XLSX_NS['m']}}}t")))
+        # find the first sheet's file through the workbook relationships
+        workbook = ElementTree.fromstring(book.read("xl/workbook.xml"))
+        first = workbook.find("m:sheets/m:sheet", XLSX_NS)
+        rels = ElementTree.fromstring(book.read("xl/_rels/workbook.xml.rels"))
+        target = next(r.get("Target") for r in rels if r.get("Id") == first.get(REL_NS))
+        sheet_path = target.lstrip("/") if target.startswith("/") else f"xl/{target}"
+        sheet = ElementTree.fromstring(book.read(sheet_path))
+    except (zipfile.BadZipFile, KeyError, StopIteration, AttributeError, ElementTree.ParseError) as error:
+        raise ImportFileError("We couldn't read this Excel file. Save it again as .xlsx or CSV UTF-8.") from error
+
+    table = []
+    for row in sheet.iterfind("m:sheetData/m:row", XLSX_NS):
+        values = {}
+        for cell in row.findall("m:c", XLSX_NS):
+            kind = cell.get("t")
+            if kind == "inlineStr":
+                text = "".join(t.text or "" for t in cell.iter(f"{{{XLSX_NS['m']}}}t"))
+            else:
+                v = cell.find("m:v", XLSX_NS)
+                text = v.text if v is not None and v.text else ""
+                if kind == "s" and text:
+                    text = shared[int(text)]
+                elif text.endswith(".0") and text[:-2].isdigit():
+                    text = text[:-2]  # Excel stores whole numbers as "12.0"
+            values[_column_index(cell.get("r", "A1"))] = text
+        width = max(values) + 1 if values else 0
+        table.append([values.get(i, "") for i in range(width)])
+    return table
+
+
 def read_rows(uploaded_file):
     name = uploaded_file.name or "upload.csv"
-    if not name.lower().endswith(".csv"):
-        raise ImportFileError("Please upload a .csv file. In Excel: File → Save As → CSV UTF-8.")
+    lower = name.lower()
+    if not (lower.endswith(".csv") or lower.endswith(".xlsx")):
+        raise ImportFileError("Please upload a .csv or .xlsx file. Download the template to see the columns.")
     if uploaded_file.size > MAX_BYTES:
         raise ImportFileError("This file is larger than 2 MB. Split it into smaller files.")
-    text = _decode(uploaded_file.read())
-    reader = csv.reader(io.StringIO(text))
-    try:
-        header = [_normalize_header(h) for h in next(reader)]
-    except StopIteration as error:
-        raise ImportFileError("This file is empty.") from error
+    raw = uploaded_file.read()
+    if lower.endswith(".xlsx"):
+        table = _xlsx_table(raw)
+    else:
+        table = list(csv.reader(io.StringIO(_decode(raw))))
+    if not table:
+        raise ImportFileError("This file is empty.")
+    header = [_normalize_header(h) for h in table[0]]
     missing = [c for c in COLUMNS if c not in header]
     if missing:
         raise ImportFileError(
             "Missing column(s): " + ", ".join(missing) + ". Download the template to see the expected columns."
         )
     rows = []
-    for line_number, values in enumerate(reader, start=2):
+    for line_number, values in enumerate(table[1:], start=2):
+        values = [str(v) for v in values]
         if not any(v.strip() for v in values):
             continue  # skip blank lines
         data = {col: (values[header.index(col)].strip() if header.index(col) < len(values) else "") for col in COLUMNS}

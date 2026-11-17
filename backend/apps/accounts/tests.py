@@ -247,6 +247,37 @@ class RosterTests(BaseAPITest):
         self.assertEqual(res.status_code, 400)
         self.assertIn("Missing column", res.data["detail"])
 
+    def test_import_reads_xlsx(self):
+        """A minimal real .xlsx (zip of XML) with one valid and one bad row."""
+        import io
+        import zipfile
+
+        def cell(ref, text):
+            return f'<c r="{ref}" t="inlineStr"><is><t>{text}</t></is></c>'
+
+        rows = [
+            ["student_id", "last_name", "first_name", "email", "program", "category"],
+            ["023A-50001", "Lim", "Ben", "ben5@test.com", "BSIT", "Graduating"],
+            ["023A-5", "Tan", "Cy", "cy5@test.com", "BSIT", "Graduating"],
+        ]
+        xml_rows = "".join(
+            f'<row r="{i + 1}">' + "".join(cell(f"{chr(65 + j)}{i + 1}", v) for j, v in enumerate(r)) + "</row>"
+            for i, r in enumerate(rows)
+        )
+        ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+        rel_ns = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as z:
+            z.writestr("xl/workbook.xml", f'<workbook {ns} {rel_ns}><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>')
+            z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml" Type="x"/></Relationships>')
+            z.writestr("xl/worksheets/sheet1.xml", f"<worksheet {ns}><sheetData>{xml_rows}</sheetData></worksheet>")
+        upload = SimpleUploadedFile("roster.xlsx", buffer.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        self.auth_as(self.registrar)
+        res = self.client.post("/api/registrar/students/import/", {"file": upload}, format="multipart")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual((res.data["saved_count"], res.data["rejected_count"]), (1, 1))
+        self.assertTrue(User.objects.filter(student_id="023A-50001").exists())
+
     def test_disable_blocks_login(self):
         self.auth_as(self.registrar)
         self.client.post(f"/api/registrar/students/{self.student.pk}/disable/")

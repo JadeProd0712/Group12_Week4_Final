@@ -21,6 +21,11 @@ const RequestList = lazy(() => import('@/pages/registrar/RequestList'))
 const RequestReview = lazy(() => import('@/pages/registrar/RequestReview'))
 const ActivityLog = lazy(() => import('@/pages/registrar/ActivityLog'))
 const Checklists = lazy(() => import('@/pages/registrar/Checklists'))
+const Students = lazy(() => import('@/pages/registrar/Students'))
+const StudentRecord = lazy(() => import('@/pages/registrar/StudentRecord'))
+const ImportStudents = lazy(() => import('@/pages/registrar/ImportStudents'))
+const ImportHistory = lazy(() => import('@/pages/registrar/ImportHistory'))
+const ImportDetail = lazy(() => import('@/pages/registrar/ImportHistory').then((m) => ({ default: m.ImportDetail })))
 
 // TEMPORARY until the Launch/Welcome, Activate and Password screens are built.
 const comingSoon = <NotFound title="Coming soon" message="This page is being built in a later step." />
@@ -58,6 +63,11 @@ export default function AppRouter() {
           <Route path="history" element={<RequestList key="history" scope="history" />} />
           <Route path="activity" element={<ActivityLog />} />
           <Route path="checklists" element={<Checklists />} />
+          <Route path="students" element={<Students />} />
+          <Route path="students/import" element={<ImportStudents />} />
+          <Route path="students/:id" element={<StudentRecord />} />
+          <Route path="imports" element={<ImportHistory />} />
+          <Route path="imports/:id" element={<ImportDetail />} />
           <Route path="profile" element={<Profile />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<ComingNext />} />
