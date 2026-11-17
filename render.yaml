@@ -22,7 +22,16 @@ services:
         value: "False"
       - key: SECRET_KEY
         generateValue: true          # Render makes a long random value
-      - key: DATABASE_URL            # Supabase → Connect → Connection pooler (Transaction, port 6543)
+      # Database: Supabase → Connect → Session pooler (host ends in pooler.supabase.com, port 5432)
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: POSTGRES_DB
+        value: postgres
+      - key: POSTGRES_USER           # postgres.<project-ref>
+        sync: false
+      - key: POSTGRES_PASSWORD
         sync: false
       - key: ALLOWED_HOSTS           # e.g. cleartrack-api.onrender.com
         sync: false
@@ -48,15 +57,19 @@ services:
         sync: false
       - key: BREVO_SENDER_NAME
         value: ClearTrack
-      - key: STORAGE_BUCKET          # Supabase Storage private bucket, e.g. cleartrack-files
+      # File storage: "local" until the Supabase S3 keys are ready (photos then don't survive a redeploy).
+      # Later: set STORAGE_BACKEND=supabase and fill in the SUPABASE_S3_* keys.
+      - key: STORAGE_BACKEND
+        value: local
+      - key: SUPABASE_PROJECT_REF
         sync: false
-      - key: STORAGE_ENDPOINT        # https://<project-ref>.supabase.co/storage/v1/s3
+      - key: SUPABASE_S3_REGION
         sync: false
-      - key: STORAGE_REGION          # the project's region, e.g. ap-southeast-1
+      - key: SUPABASE_S3_BUCKET
+        value: cleartrack-files
+      - key: SUPABASE_S3_ACCESS_KEY_ID
         sync: false
-      - key: STORAGE_ACCESS_KEY
-        sync: false
-      - key: STORAGE_SECRET_KEY
+      - key: SUPABASE_S3_SECRET_ACCESS_KEY
         sync: false
 
   # ---------------------------------------------------------------- React app (static)

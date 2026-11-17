@@ -24,9 +24,11 @@ DEBUG = env("DEBUG")  # False unless DEBUG=True is set (so production is safe by
 
 # In production these MUST be set, otherwise the app refuses to start with a clear message
 # (much better than starting half-configured).
-REQUIRED_IN_PRODUCTION = ["SECRET_KEY", "DATABASE_URL", "ALLOWED_HOSTS", "CORS_ALLOWED_ORIGINS", "CSRF_TRUSTED_ORIGINS", "FRONTEND_URL"]
+REQUIRED_IN_PRODUCTION = ["SECRET_KEY", "ALLOWED_HOSTS", "CORS_ALLOWED_ORIGINS", "CSRF_TRUSTED_ORIGINS", "FRONTEND_URL"]
 if not DEBUG:
     missing = [name for name in REQUIRED_IN_PRODUCTION if not env(name, default="")]
+    if not env("DATABASE_URL", default="") and not env("POSTGRES_HOST", default=""):
+        missing.append("DATABASE_URL (or POSTGRES_HOST, POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_PORT)")
     if missing:
         raise ImproperlyConfigured(
             "ClearTrack can't start in production. Set these environment variables: " + ", ".join(missing)
@@ -103,13 +105,33 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Database (SQLite for development, PostgreSQL later)
 # ---------------------------------------------------------------------------
 DATABASE_URL = env("DATABASE_URL", default="")
-if DATABASE_URL:
-    # Production: Postgres (Supabase). Use Supabase's CONNECTION POOLER string (port 6543,
-    # "transaction" mode) — the direct connection is often IPv6-only.
-    DATABASES = {
-        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=60, conn_health_checks=True, ssl_require=True)
-    }
-    # The pooler hands each query to any server connection, so:
+POSTGRES_HOST = env("POSTGRES_HOST", default="")
+# Postgres (Supabase) when EITHER is set:
+#   DATABASE_URL  = one connection string (wins if both are set), or
+#   POSTGRES_HOST + POSTGRES_DB + POSTGRES_USER + POSTGRES_PASSWORD + POSTGRES_PORT (separate pieces;
+#                   the password needs no %-encoding this way)
+# Use Supabase's POOLER host (…pooler.supabase.com); the direct host is often IPv6-only.
+# Safety: on YOUR computer (DEBUG=True) the cloud database is used only if you ask for it with
+# USE_REMOTE_DB=true. Otherwise local work (seed_demo, test clicks) could land in production data.
+# On the host (DEBUG=False) Postgres is always used.
+USE_REMOTE_DB = (not DEBUG) or env.bool("USE_REMOTE_DB", default=False)
+if (DATABASE_URL or POSTGRES_HOST) and USE_REMOTE_DB:
+    if DATABASE_URL:
+        _db = dj_database_url.parse(DATABASE_URL, conn_max_age=60, conn_health_checks=True, ssl_require=True)
+    else:
+        _db = {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": POSTGRES_HOST,
+            "PORT": env("POSTGRES_PORT", default="5432"),
+            "NAME": env("POSTGRES_DB", default="postgres"),
+            "USER": env("POSTGRES_USER"),
+            "PASSWORD": env("POSTGRES_PASSWORD"),
+            "CONN_MAX_AGE": 60,
+            "CONN_HEALTH_CHECKS": True,
+            "OPTIONS": {"sslmode": "require"},
+        }
+    DATABASES = {"default": _db}
+    # Works with both pooler modes (session :5432 and transaction :6543):
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True  # no cursors kept open between queries
     DATABASES["default"].setdefault("OPTIONS", {})["prepare_threshold"] = None  # no prepared statements
 else:
@@ -217,7 +239,21 @@ MEDIA_ROOT = BASE_DIR / "media"
 # Uploaded files. Locally: disk. In production: a PRIVATE S3-compatible bucket (Supabase Storage),
 # because free hosts wipe the disk on every deploy. Files are opened with short-lived signed URLs
 # (avatars) or through a permission-checked view (student uploads).
-STORAGE_BUCKET = env("STORAGE_BUCKET", default="")
+# Cloud storage is OPTIONAL. It's used only when STORAGE_BACKEND=supabase (or s3) AND the keys exist;
+# otherwise files stay on the local disk (fine for testing; on Render they're lost on redeploy).
+# Names match the AGRICE project; the generic STORAGE_* names work too.
+STORAGE_BACKEND = env("STORAGE_BACKEND", default="local").lower()
+_project_ref = env("SUPABASE_PROJECT_REF", default="")
+_access_key = env("SUPABASE_S3_ACCESS_KEY_ID", default="") or env("STORAGE_ACCESS_KEY", default="")
+_secret_key = env("SUPABASE_S3_SECRET_ACCESS_KEY", default="") or env("STORAGE_SECRET_KEY", default="")
+_endpoint = env("STORAGE_ENDPOINT", default="") or (
+    f"https://{_project_ref}.storage.supabase.co/storage/v1/s3" if _project_ref else ""
+)
+STORAGE_BUCKET = (
+    (env("SUPABASE_S3_BUCKET", default="") or env("STORAGE_BUCKET", default="") or "cleartrack-files")
+    if STORAGE_BACKEND in ("supabase", "s3") and _access_key and _secret_key and _endpoint
+    else ""
+)
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage" if not DEBUG
@@ -228,10 +264,10 @@ if STORAGE_BUCKET:
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
             "bucket_name": STORAGE_BUCKET,
-            "endpoint_url": env("STORAGE_ENDPOINT"),  # e.g. https://<project>.supabase.co/storage/v1/s3
-            "region_name": env("STORAGE_REGION", default="ap-southeast-1"),
-            "access_key": env("STORAGE_ACCESS_KEY"),
-            "secret_key": env("STORAGE_SECRET_KEY"),
+            "endpoint_url": _endpoint,
+            "region_name": env("SUPABASE_S3_REGION", default="") or env("STORAGE_REGION", default="ap-northeast-1"),
+            "access_key": _access_key,
+            "secret_key": _secret_key,
             "default_acl": None,
             "querystring_auth": True,     # private bucket: every URL is signed…
             "querystring_expire": 3600,   # …and expires after 1 hour
