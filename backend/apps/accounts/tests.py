@@ -130,6 +130,15 @@ class ActivationTests(BaseAPITest):
         self.assertEqual(len(mail.outbox), 1)  # only the real student got an email
         self.assertEqual(mail.outbox[0].to, ["ana@test.com"])
 
+    def test_email_failure_does_not_reveal_the_id(self):
+        from unittest.mock import patch
+
+        unknown = self.client.post("/api/auth/activation/", {"student_id": "023A-00000"}, format="json")
+        with patch("apps.accounts.tokens.send_template", side_effect=RuntimeError("Brevo down")):
+            known = self.client.post("/api/auth/activation/", {"student_id": self.new_student.student_id}, format="json")
+        self.assertEqual(known.status_code, unknown.status_code)
+        self.assertEqual(known.data, unknown.data)
+
     def test_full_activation_flow(self):
         self.client.post("/api/auth/activation/", {"student_id": "023a-22222"}, format="json")
         token = self.token_from_email()

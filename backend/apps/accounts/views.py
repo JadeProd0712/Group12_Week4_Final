@@ -215,9 +215,9 @@ class ActivationRequestView(AccountLinkThrottleMixin, APIView):
         if user and user.is_active:
             if user.has_usable_password():
                 # Already active → a reset link is what they actually need.
-                tokens.send_account_link(user, AccountToken.Purpose.RESET)
+                tokens.send_account_link_quietly(user, AccountToken.Purpose.RESET)
             else:
-                tokens.send_account_link(user, AccountToken.Purpose.ACTIVATE)
+                tokens.send_account_link_quietly(user, AccountToken.Purpose.ACTIVATE)
         return Response({"detail": LINK_SENT})
 
 
@@ -230,7 +230,7 @@ class ForgotPasswordView(AccountLinkThrottleMixin, APIView):
         user = tokens.find_user_by_identifier(serializer.validated_data["identifier"])
         if user and user.is_active:
             purpose = AccountToken.Purpose.RESET if user.has_usable_password() else AccountToken.Purpose.ACTIVATE
-            tokens.send_account_link(user, purpose)
+            tokens.send_account_link_quietly(user, purpose)
         return Response({"detail": LINK_SENT.replace("this ID", "this ID or email")})
 
 

@@ -43,12 +43,18 @@ To send real emails with **Brevo**:
 1. Create a free account at brevo.com.
 2. **Senders, domains & dedicated IPs → Senders**: add and verify the address the emails come from.
 3. **SMTP & API → API keys**: create a key.
-4. In `backend/.env` (never commit this file):
+4. In `backend/.env` (never commit this file). Either naming style works:
    ```
-   BREVO_API_KEY=your-key-here
-   EMAIL_FROM=ClearTrack <the-verified-address@example.com>
+   BREVO_HTTP_API_KEY=xkeysib-...          (or BREVO_API_KEY=...)
+   BREVO_SENDER_EMAIL=you@example.com      (or EMAIL_FROM=ClearTrack <you@example.com>)
+   BREVO_SENDER_NAME=ClearTrack
    ```
-5. Restart the backend and test: `python manage.py send_test_email you@example.com`
+   Use the **v3 API key** (starts with `xkeysib-`), not the SMTP key (`xsmtpsib-`).
+5. **Restart the Django server** (it reads .env only when it starts), then test:
+   `python manage.py send_test_email you@example.com`
+6. If an email can't be sent, students still see the same "check your email" notice (so nobody can
+   learn which Student IDs exist); the failure is written to the server log. The registrar's
+   "Send link" button shows a clear error instead. Sending times out after ~10 seconds.
 
 Notes:
 - The free Brevo plan has a daily sending limit (about 300 emails/day at the time of writing). That is

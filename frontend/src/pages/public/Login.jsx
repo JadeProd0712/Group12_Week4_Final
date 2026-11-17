@@ -4,7 +4,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, useReducedMotion } from 'motion/react'
 import { z } from 'zod'
-import { AlertCircle, ArrowLeft, BadgeCheck, Check, Clock, IdCard, LockKeyhole, LogIn, RadioTower } from 'lucide-react'
+import { AlertCircle, ArrowLeft, BadgeCheck, Check, Clock, FileCheck, IdCard, LockKeyhole, LogIn, RadioTower } from 'lucide-react'
 import { describeLoginError } from '@/api/auth'
 import { Logo } from '@/components/common/Brand'
 import { PasswordField, TextField } from '@/components/common/FormField'
@@ -187,19 +187,20 @@ export default function Login() {
 function MobileHero() {
   const reduceMotion = useReducedMotion()
   return (
-    <header className="relative isolate h-[40svh] min-h-[300px] overflow-hidden text-white md:hidden">
+    <header className="relative isolate h-[40svh] max-h-[400px] min-h-[280px] overflow-hidden text-white md:hidden">
       <motion.img
         src="/images/login-bg.jpg"
         alt=""
         aria-hidden
         fetchPriority="high"
-        className="absolute inset-0 -z-20 size-full object-cover object-center"
+        className="absolute inset-0 -z-20 size-full object-cover object-[center_bottom]"
         initial={reduceMotion ? false : { opacity: 0, scale: 1.04 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.5, ease }}
       />
-      {/* overlay: dark enough that white text passes 4.5:1 contrast on any photo */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-navy/90 via-navy/80 to-ocean/85" />
+      {/* overlay, strongest at the top and left where the text is, so white text keeps 4.5:1 contrast */}
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-navy/90 via-navy/70 to-ocean/70" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-navy/70 via-navy/30 to-transparent" />
 
       <div className="flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <Logo tone="light" />
@@ -212,10 +213,13 @@ function MobileHero() {
         initial={reduceMotion ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, delay: 0.1, ease }}
-        className="absolute inset-x-0 bottom-14 px-5"
+        className="absolute inset-x-0 bottom-14 flex items-end justify-between gap-3 px-5"
       >
-        <h1 className="text-[2rem] leading-tight font-extrabold tracking-[-0.01em]">Welcome back</h1>
-        <p className="mt-1 text-base text-white/90">Log in to check your document status.</p>
+        <div className="min-w-0">
+          <h1 className="text-[2rem] leading-tight font-extrabold tracking-[-0.01em]">Welcome back</h1>
+          <p className="mt-1 text-base text-white/90">Log in to check your document status.</p>
+        </div>
+        <ProgressBadge />
       </motion.div>
 
       {/* smooth curve into the page background */}
@@ -223,6 +227,38 @@ function MobileHero() {
         <path d="M0 48 V24 C 90 52, 210 -4, 390 22 V48 Z" fill="var(--color-surface)" />
       </svg>
     </header>
+  )
+}
+
+/**
+ * Decorative badge on the hero: a ring around a file-check icon that fills to ~70% once.
+ * No numbers, no office wording (the old "5 of 7" idea doesn't match this system).
+ * Reduced motion: shown full and still.
+ */
+function ProgressBadge() {
+  const reduceMotion = useReducedMotion()
+  const r = 30
+  const length = 2 * Math.PI * r
+  return (
+    <span aria-hidden className="relative grid size-[76px] shrink-0 place-items-center rounded-full bg-navy/45 backdrop-blur-sm">
+      <svg viewBox="0 0 76 76" className="absolute inset-0 size-full -rotate-90">
+        <circle cx="38" cy="38" r={r} fill="none" stroke="rgb(255 255 255 / 0.22)" strokeWidth="5" />
+        <motion.circle
+          cx="38"
+          cy="38"
+          r={r}
+          fill="none"
+          stroke="var(--color-gold)"
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={length}
+          initial={{ strokeDashoffset: reduceMotion ? 0 : length }}
+          animate={{ strokeDashoffset: reduceMotion ? 0 : length * 0.3 }}
+          transition={{ duration: 1.1, delay: 0.3, ease }}
+        />
+      </svg>
+      <FileCheck className="size-7 text-white" />
+    </span>
   )
 }
 

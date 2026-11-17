@@ -18,6 +18,10 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from .models import AccountToken, Role, User
 from .student_id import normalize_student_id
 
+import logging
+
+log = logging.getLogger(__name__)
+
 SITE_NAME = "ClearTrack"
 
 
@@ -59,6 +63,19 @@ def _send(user, subject, template, context):
     send_template(user.email, subject, template, {"user": user, **context})
 
 
+def send_account_link_quietly(user, purpose):
+    """
+    For the PUBLIC pages (Activate, Forgot password): if the email service fails we log it
+    (no secrets, no address) and carry on, so the page answers exactly the same as for an
+    unknown ID. A visible error here would tell strangers which Student IDs exist.
+    """
+    try:
+        return send_account_link(user, purpose)
+    except Exception:  # noqa: BLE001
+        log.exception("Email service failed while sending a %s link (user id %s)", purpose, user.pk)
+        return False
+
+
 def send_account_link(user, purpose):
     """Creates a token and emails the link. Returns False if the hourly limit was reached."""
     if not _under_hourly_limit(user):
@@ -93,7 +110,10 @@ def complete_password(token, password):
     token.used_at = timezone.now()
     token.save(update_fields=["used_at"])
     end_all_sessions(user)
-    send_password_changed(user)
+    try:
+        send_password_changed(user)
+    except Exception:  # noqa: BLE001 — the password IS set; a mail outage must not undo that
+        log.exception("Email service failed while sending the password-changed notice (user id %s)", user.pk)
     return user
 
 

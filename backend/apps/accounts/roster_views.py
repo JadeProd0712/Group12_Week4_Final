@@ -127,7 +127,12 @@ class StudentSendLinkView(APIView):
         if not student.is_active:
             return Response({"detail": "Enable this account before sending a link."}, status=400)
         purpose = AccountToken.Purpose.RESET if student.has_usable_password() else AccountToken.Purpose.ACTIVATE
-        if not tokens.send_account_link(student, purpose):
+        try:
+            sent = tokens.send_account_link(student, purpose)
+        except Exception:  # noqa: BLE001 — the registrar may see the real problem; students never do
+            tokens.log.exception("Email service failed (registrar send-link, student id %s)", student.pk)
+            return Response({"detail": "The email service didn't accept the message. Check the Brevo settings, then try again."}, status=502)
+        if not sent:
             return Response(
                 {"detail": "This student already received 3 links in the last hour. Try again later."}, status=429
             )

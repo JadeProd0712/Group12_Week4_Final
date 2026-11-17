@@ -179,14 +179,27 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 #   - not set                    → emails are printed in the terminal (development)
 # The key lives ONLY in backend/.env. Never commit it or paste it anywhere.
 # ---------------------------------------------------------------------------
-BREVO_API_KEY = env("BREVO_API_KEY", default="")
+# Accepts either naming style in .env: BREVO_API_KEY / EMAIL_FROM, or
+# BREVO_HTTP_API_KEY / BREVO_SENDER_EMAIL / BREVO_SENDER_NAME.
+BREVO_API_KEY = env("BREVO_API_KEY", default="") or env("BREVO_HTTP_API_KEY", default="")
 if BREVO_API_KEY:
     MAILERS = {"default": {"BACKEND": "anymail.backends.brevo.EmailBackend"}}
-    ANYMAIL = {"BREVO_API_KEY": BREVO_API_KEY}
+    ANYMAIL = {
+        "BREVO_API_KEY": BREVO_API_KEY,
+        # (connect, read) seconds: a slow email service must never freeze a page for long
+        "REQUESTS_TIMEOUT": (5, 10),
+    }
 else:
     MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+
 # Must be a sender address you verified in Brevo (Senders, domains & dedicated IPs).
-DEFAULT_FROM_EMAIL = env("EMAIL_FROM", default=env("DEFAULT_FROM_EMAIL", default="ClearTrack <no-reply@cleartrack.local>"))
+_sender_email = env("BREVO_SENDER_EMAIL", default="")
+_sender_name = env("BREVO_SENDER_NAME", default="ClearTrack")
+DEFAULT_FROM_EMAIL = (
+    env("EMAIL_FROM", default="")
+    or (f"{_sender_name} <{_sender_email}>" if _sender_email else "")
+    or env("DEFAULT_FROM_EMAIL", default="ClearTrack <no-reply@cleartrack.local>")
+)
 
 # Activation / reset links (see apps/accounts/tokens.py)
 ACCOUNT_TOKEN_LIFETIME = {
