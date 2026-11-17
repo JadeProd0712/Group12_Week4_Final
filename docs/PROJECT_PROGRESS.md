@@ -1,6 +1,6 @@
 # ClearTrack: Project Progress and Plan
 
-_Last updated: 2026-11-16 (paused at the user's request, partway through Phase 5)._
+_Last updated: 2026-11-17 (fix list + Phase 6 done; next: Phase 7c students/import/activation pages)._
 
 To resume: read this file, run `git log --oneline`, then continue from **"Next step"** below.
 
@@ -27,11 +27,12 @@ To resume: read this file, run `git log --oneline`, then continue from **"Next s
 | 7a | Roster + CSV import backend (preview, per-row validation, rejected rows stored and exportable with a reason) | ✅ Done (backend) |
 | 7b | Activation + forgot password backend (one hashed one-time token, 48 h / 45 min, 3 per hour per ID, branded emails) | ✅ Done (backend) |
 | 5 | Frontend kit + shell + student pages | 🟡 **In progress** (see below) |
-| 2 | Launch screen, Welcome screen, Login restyle (+ placeholder images) | ⏳ Not started |
-| 6 | Registrar pages | ⏳ Not started |
+| 5b | Fix list 2026-11-17: fixed top bar, "Student" identity, profile photo upload, toasts at top, desktop table bug, sidebar padding, new login, Brevo email | ✅ Done |
+| 6 | Registrar pages: Dashboard, Request queue, Review, History (+CSV), Activity log, Checklists | ✅ Built (not browser-checked yet) |
 | 7c | Roster / import / activation **pages** | ⏳ Not started |
 | 8 | PWA basics (manifest, icons, offline page) | ⏳ Not started |
 | 9 | End-to-end test of both demo journeys, bug fixes, final report | ⏳ Not started |
+| 10 | **LAST:** Launch screen + Welcome page (spec: cleartrack-welcome-bg.png, placeholder-image rule). Until then `/` → `/login` | ⏳ Deferred |
 
 ---
 
@@ -46,15 +47,29 @@ To resume: read this file, run `git log --oneline`, then continue from **"Next s
 - CSS: skeleton shimmer, `pb-dock`, `pt-safe`, print rules in `index.css`
 - Shell (`components/shell/`): AppShell (top bar, floating bottom nav with a raised gold center button, tablet icon rail, desktop navy sidebar, logout confirm), AccountMenu, MoreSheet (hamburger), NotificationsSheet (bell, 9+ badge), SearchSheet (registrar "Find student"), PageFallback
 
-**Not yet done:** the router still points to the old pages, so **`npm run build` will not include the new shell yet.** The old landing page is still in place.
+**Blank-page fix (2026-11-16):** the old landing page imported `landingNav`, which had been removed, and that crashed the app. The old landing page is now deleted and the router uses the new shell (`routes/ProtectedRoute.jsx`). Pages not built yet show `pages/shared/ComingNext.jsx` inside the shell, and `/` redirects to `/login` until the Welcome screen exists. `npm run build` passes.
+
+**Rule:** before finishing any session, run `npx vite build` so the app never ends on a white page.
+
+## Update (end of session 2026-11-16)
+Student pages are built and routed: Home, My Requests, Request detail (with print slip, cancel, resubmit), New Request wizard, Claims, Help, Profile, Settings. Profile and Settings also work for the registrar. The build passes but the pages have NOT been checked in a browser yet; check them first next session.
+The registrar pages still show "This page is being built".
+
+## Fix list (2026-11-17), done
+- Top bar always shows ClearTrack (logo + wordmark on phone/tablet; nothing on the left on desktop). Tab title = "<Page> | ClearTrack".
+- Users show as "Student" / "Registrar". Graduating/Transferring is chosen per request in the New Request wizard (roster value = default). Backend `create_request` accepts `category`.
+- Profile photo: `User.avatar`, `POST/DELETE /api/auth/me/avatar/` (JPG/PNG/WebP, ≤ 2 MB, verified with Pillow, re-encoded 512×512 WebP, EXIF stripped, old file deleted, 409 on double submit), tests. Frontend `components/profile/AvatarEditor.jsx` (choose / take / remove, circle crop with zoom + drag, compressed in the browser). Avatar initials bug fixed.
+- Toasts at the top (center on phones, right on tablet/desktop).
+- Desktop table showed no rows: sticky header inside overflow-hidden covered the row. Fixed in RequestTable.
+- Login redesigned (photo panel `public/images/login-bg.jpg` is a PLACEHOLDER, replace with the real campus photo).
+- Email: django-anymail[brevo]. Set `BREVO_API_KEY` + `EMAIL_FROM` in backend/.env; test with `python manage.py send_test_email you@example.com`. See README.
+- Not yet checked in a browser by Claude (the Chrome extension wasn't connected); API checked with curl, 39 backend tests pass, build passes.
 
 ## Next step
 
-1. Student pages: `pages/student/` Home, MyRequests, RequestDetail (tracker, checklist, history, cancel/resubmit, print slip), NewRequest (step wizard), Claims; shared Profile, Help, Settings.
-2. Router: `routes/AppRouter.jsx` with lazy routes, ProtectedRoute (role check), PublicOnlyRoute.
-3. Run `npm run build` + `npm run lint` and fix errors.
-4. Phase 2 (Launch / Welcome / Login), then Phase 6, 7c, 8, 9 as listed above.
-5. Delete the old landing components (`components/landing/`, `pages/public/Landing.jsx`, `hooks/useActiveSection.js`, `SignedInPlaceholder.jsx`).
+1. Check the new registrar pages in the browser (registrar@cleartrack.test).
+2. Phase 7c: Students roster, Import, Import history, then Activate / Forgot password / Set password pages.
+3. Phase 8 PWA, Phase 9 end-to-end test, Phase 10 Launch + Welcome.
 
 ---
 
@@ -105,3 +120,29 @@ Your own `admin@gmail.com` is now a REGISTRAR and still opens Django `/admin/`.
 - CSV only for bulk import (XLSX would need a new package). In Excel use Save As → CSV UTF-8.
 - The refresh cookie was renamed to `cleartrack_refresh`, so anyone already logged in must log in again.
 - Registrars also get bell notifications when a student submits, resubmits or cancels.
+Your usage limit was reached, so I stopped here. The student pages are built and connected, and the app builds with no errors. I haven't opened these new pages in a browser yet, so that's the first thing to check. Nothing was committed, as you asked.
+
+Done this session (student side):
+- Home: greeting banner, your current request with a live progress tracker, a "What do I do next?" card, and counts for open, ready to claim and finished.
+- My Requests: Open/History switch, search, status filter chips; cards on a phone, a table on desktop, and pages of results.
+- Request detail:
+  - checklist showing what the Registrar has verified, progress steps and history timeline;
+  - the Registrar's reason when a request is returned or rejected;
+  - claim info when it's ready;
+  - Print slip, Cancel (asks you to confirm first) and Resubmit.
+- New Request: a 4-step form (type, details, checklist preview, review and submit).
+  - It covers both Document Request and Application for Graduation (subjects list included).
+  - The Submit button shows "Submitting…" and can't be pressed twice.
+- Claims, Help & FAQ (with the registrar's office contacts), Profile, and Settings (change password with a strength meter).
+- Profile and Settings also work for the registrar.
+
+To test (both servers should still be running): open http://localhost:5173 and log in as 023A-99999 with ClearTrack#Dev2026. Try the bottom bar, the gold "+" button, and open a request. If you see a white page, press F12, open the Console tab and send me the red error.
+
+Left for next time (also written in docs/PROJECT_PROGRESS.md):
+1. Check the student pages in the browser and fix anything wrong.
+2. Launch screen, Welcome screen and the new Login design.
+3. Registrar pages: dashboard, request queue and review, history, students, import, activity log, checklists.
+4. Activate account, Forgot password and Set password pages.
+5. Make it installable as a phone app (PWA), then test everything from start to finish.
+
+To continue, say: "Read docs/PROJECT_PROGRESS.md and continue."

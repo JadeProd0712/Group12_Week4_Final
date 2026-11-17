@@ -40,6 +40,7 @@ THIRD_PARTY_APPS = [
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",  # lets logout invalidate refresh tokens
     "corsheaders",
+    "anymail",  # sends email through Brevo when BREVO_API_KEY is set
 ]
 
 LOCAL_APPS = [
@@ -166,15 +167,24 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Uploaded profile pictures go to MEDIA_ROOT/avatars/. In development Django serves them
+# (see config/urls.py). TODO (production): serve /media/ from the web server or cloud
+# storage (e.g. S3 / Cloudinary). Django should not serve media files in production.
+
 # ---------------------------------------------------------------------------
-# Email (prints emails in the terminal during development)
+# Email
+#   - BREVO_API_KEY set in .env  → real emails through the Brevo API (django-anymail)
+#   - not set                    → emails are printed in the terminal (development)
+# The key lives ONLY in backend/.env. Never commit it or paste it anywhere.
 # ---------------------------------------------------------------------------
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="ClearTrack <no-reply@cleartrack.local>")
+BREVO_API_KEY = env("BREVO_API_KEY", default="")
+if BREVO_API_KEY:
+    MAILERS = {"default": {"BACKEND": "anymail.backends.brevo.EmailBackend"}}
+    ANYMAIL = {"BREVO_API_KEY": BREVO_API_KEY}
+else:
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+# Must be a sender address you verified in Brevo (Senders, domains & dedicated IPs).
+DEFAULT_FROM_EMAIL = env("EMAIL_FROM", default=env("DEFAULT_FROM_EMAIL", default="ClearTrack <no-reply@cleartrack.local>"))
 
 # Activation / reset links (see apps/accounts/tokens.py)
 ACCOUNT_TOKEN_LIFETIME = {

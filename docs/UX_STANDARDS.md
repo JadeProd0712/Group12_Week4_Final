@@ -1,7 +1,6 @@
-# ClearPath — Unified UX Behavior Standards
+# ClearTrack — Unified UX Behavior Standards
 
-These rules are **mandatory for every page in every role** (Super Admin, Registrar,
-Department Staff, Student). A page is not "done" until it passes the checklist at the bottom.
+These rules are **mandatory for every page in every role** (Student and Registrar). A page is not "done" until it passes the checklist at the bottom.
 
 The goal: ClearPath must not look modern only — every interaction must feel intentional,
 consistent, responsive and predictable. **Behavior lives in shared components, never
@@ -16,8 +15,8 @@ Pages never render their own toast markup.
 
 | Rule | Behavior |
 |---|---|
-| Position | Desktop/tablet: **bottom-right**, 24px from edges. Mobile: bottom-center, full width minus 16px, **above** the bottom dock / sticky bar. |
-| Enter / exit | Slides in from the right (mobile: from below) and fades, 200–250ms. Exit slides out, 150–200ms. |
+| Position | **Never at the bottom.** Tablet/desktop: **top-right**, 24px from the right edge, just below the top bar. Phones: **top-center**, 12px side margins, below the top bar and the safe-area inset. 8–12px gap between toasts. |
+| Enter / exit | Slides in from the right (phones: down from the top) and fades, 200–250ms. Exit slides out, 150–200ms. |
 | Types | `success` (green), `error` (red), `pending` (amber), `info` (ocean blue). Always **icon + title + short message** — never color alone. |
 | Animated border | A subtle perimeter that traces around the toast in the type color and doubles as the **auto-dismiss timer**. Calm, not flashy. Off with reduced motion (static colored left border instead). |
 | Max visible | **3.** When a 4th arrives, the **oldest dismissible** toast leaves first, then the new one enters. |

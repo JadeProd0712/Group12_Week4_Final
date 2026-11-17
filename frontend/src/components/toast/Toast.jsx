@@ -16,7 +16,7 @@ const TYPES = {
 
 export default function Toast({ toast, onDismiss }) {
   const reduceMotion = useReducedMotion()
-  const isMobile = !useMediaQuery('(min-width: 640px)')
+  const isMobile = !useMediaQuery('(min-width: 768px)')
   const type = TYPES[toast.type] ?? TYPES.info
   const Icon = type.icon
   const duration = toast.duration ?? DURATION[toast.type]
@@ -38,7 +38,8 @@ export default function Toast({ toast, onDismiss }) {
     }
   }, [paused, toast.version, duration, toast.id, onDismiss])
 
-  const offscreen = isMobile ? { opacity: 0, y: 24 } : { opacity: 0, x: 48 }
+  // phones: slide down from the top · tablet/desktop: slide in from the right
+  const offscreen = isMobile ? { opacity: 0, y: -24 } : { opacity: 0, x: 48 }
 
   return (
     <motion.div

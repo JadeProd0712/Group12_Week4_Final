@@ -12,7 +12,7 @@ export default function MoreSheet({ open, onClose, nav, user, onLogout }) {
   return (
     <Sheet open={open} onClose={onClose} title="More" description={`${site.name} · ${site.tagline}`}>
       <div className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-navy to-ocean p-4 text-white">
-        <Avatar name={user.full_name} className="size-12 from-gold to-gold-dark text-base text-navy" />
+        <Avatar name={user.full_name} src={user.avatar_url} className="size-12 from-gold to-gold-dark text-base text-navy" />
         <div className="min-w-0">
           <p className="truncate font-bold">{user.full_name}</p>
           <p className="truncate text-sm text-white/80">{user.student_id ?? user.email}</p>

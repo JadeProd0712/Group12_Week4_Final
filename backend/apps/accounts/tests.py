@@ -3,12 +3,15 @@ Run with:  python manage.py test apps.accounts
 """
 
 import re
+import tempfile
+from io import StringIO
 
 from django.conf import settings
 from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from .models import AccountToken, ImportBatch, Role, User
@@ -249,3 +252,92 @@ class RosterTests(BaseAPITest):
         self.client.post(f"/api/registrar/students/{self.student.pk}/disable/")
         self.client.force_authenticate(None)
         self.assertEqual(self.login("023A-99999").status_code, 401)
+
+
+def make_image(fmt="PNG", size=(800, 600), color=(31, 111, 168)):
+    """A real image file in memory (for upload tests)."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", size, color).save(buffer, format=fmt)
+    return buffer.getvalue()
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="cleartrack-test-media-"))
+class AvatarTests(BaseAPITest):
+    URL = "/api/auth/me/avatar/"
+
+    def upload(self, content, name="me.png", content_type="image/png"):
+        return self.client.post(self.URL, {"avatar": SimpleUploadedFile(name, content, content_type=content_type)}, format="multipart")
+
+    def test_login_required(self):
+        self.assertEqual(self.upload(make_image()).status_code, 401)
+
+    def test_valid_upload_is_squared_webp_without_exif(self):
+        from PIL import Image
+
+        self.auth_as(self.student)
+        res = self.upload(make_image("JPEG"), name="photo.jpg", content_type="image/jpeg")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.data["avatar_url"].startswith("http://testserver/media/avatars/"))
+        self.student.refresh_from_db()
+        with self.student.avatar.open("rb") as f:
+            image = Image.open(f)
+            self.assertEqual(image.format, "WEBP")
+            self.assertEqual(image.size, (512, 512))
+            self.assertFalse(image.getexif())
+
+    def test_replace_deletes_old_file(self):
+        self.auth_as(self.student)
+        self.upload(make_image())
+        self.student.refresh_from_db()
+        old = self.student.avatar.name
+        self.upload(make_image(color=(0, 0, 0)))
+        self.student.refresh_from_db()
+        self.assertNotEqual(old, self.student.avatar.name)
+        self.assertFalse(self.student.avatar.storage.exists(old))
+
+    def test_wrong_type_is_rejected(self):
+        self.auth_as(self.student)
+        res = self.upload(make_image("GIF"), name="anim.gif", content_type="image/gif")
+        self.assertEqual(res.status_code, 400)
+
+    def test_fake_image_is_rejected(self):
+        """A PDF renamed to .jpg must not get through."""
+        self.auth_as(self.student)
+        res = self.upload(b"%PDF-1.7 not really a picture", name="cv.jpg", content_type="image/jpeg")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("valid image", res.data["avatar"][0])
+
+    def test_oversize_is_rejected(self):
+        self.auth_as(self.student)
+        res = self.upload(b"\x89PNG" + b"0" * (2 * 1024 * 1024 + 10))
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("2 MB", res.data["avatar"][0])
+
+    def test_delete(self):
+        self.auth_as(self.registrar)
+        self.upload(make_image())
+        self.registrar.refresh_from_db()
+        name = self.registrar.avatar.name
+        res = self.client.delete(self.URL)
+        self.assertEqual(res.status_code, 200)
+        self.assertIsNone(res.data["avatar_url"])
+        self.registrar.refresh_from_db()
+        self.assertFalse(self.registrar.avatar)
+        self.assertFalse(self.registrar.avatar.storage.exists(name))
+
+    def test_double_submit_gets_409(self):
+        self.auth_as(self.student)
+        cache.add(f"avatar-upload:{self.student.pk}", 1, timeout=30)  # an upload "in progress"
+        self.assertEqual(self.upload(make_image()).status_code, 409)
+
+
+class SendTestEmailTests(TestCase):
+    def test_command_sends_branded_email(self):
+        call_command("send_test_email", "someone@example.com", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["someone@example.com"])
+        self.assertIn("ClearTrack", mail.outbox[0].alternatives[0][0])

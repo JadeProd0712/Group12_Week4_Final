@@ -1,12 +1,13 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
-import { Bell, LogOut, Menu } from 'lucide-react'
+import { Bell, LogOut, Menu, Search } from 'lucide-react'
 import { fetchDashboard, fetchStudentSummary } from '@/api/clearance'
 import { Avatar, Logo, LogoMark } from '@/components/common/Brand'
 import { ConfirmDialog } from '@/components/common/Overlay'
 import { NAV, titleFor } from '@/config/nav'
+import { site } from '@/config/site'
 import { live, useNotifications } from '@/hooks/useData'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -38,6 +39,12 @@ export default function AppShell() {
   const unread = notifications.data?.unread ?? 0
   const title = titleFor(role, location.pathname)
 
+  // Browser tab title, e.g. "My requests | ClearTrack" (screen readers announce it too).
+  // Pages with their own detail title (like a request reference) may set it themselves.
+  useEffect(() => {
+    document.title = title ? `${title} | ${site.name}` : site.name
+  }, [title])
+
   const runAction = () => (nav.action.search ? setSheet('search') : navigate(nav.action.to))
 
   return (
@@ -49,10 +56,10 @@ export default function AppShell() {
       <Sidebar nav={nav} counts={counts} onAction={runAction} onLogout={() => setConfirmLogout(true)} user={user} />
       <NavRail nav={nav} counts={counts} onAction={runAction} onMore={() => setSheet('more')} />
 
-      <div className="md:pl-20 lg:pl-[272px]">
+      <div className="md:pl-20 lg:pl-[272px] print:pl-0">
         <TopBar
-          title={title}
           unread={unread}
+          onSearch={nav.action.search ? () => setSheet('search') : undefined}
           onBell={() => setSheet('notifications')}
           onLogout={() => setConfirmLogout(true)}
           user={user}
@@ -134,23 +141,43 @@ function CountBadge({ value, className }) {
   )
 }
 
-function TopBar({ title, unread, onBell, onLogout, user }) {
+/**
+ * Top bar. It ALWAYS shows the system identity, never the page name (each page has its own header).
+ *   phones / tablets : ClearTrack logo + wordmark on the left · bell + avatar on the right
+ *   desktop          : the sidebar carries the brand, so the left side stays empty;
+ *                      right side = (registrar) Find student · bell · name + ID · avatar
+ */
+function TopBar({ unread, onBell, onLogout, onSearch, user }) {
+  const isStudent = user.role === 'STUDENT'
   return (
     <header className="pt-safe no-print sticky top-0 z-40 border-b border-line/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <Link to={NAV[user.role].home} className="flex min-w-0 items-center gap-3 md:hidden" aria-label="ClearTrack home">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
+        <Link to={NAV[user.role].home} className="flex min-w-0 items-center gap-2.5 lg:hidden" aria-label="ClearTrack home">
           <LogoMark className="size-9" />
+          <span className="min-w-0 leading-tight">
+            <span className="block text-[17px] font-extrabold tracking-tight text-navy">{site.name}</span>
+            <span className="hidden truncate text-xs font-medium text-slate sm:block">{site.tagline}</span>
+          </span>
         </Link>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-bold text-navy">{title || 'ClearTrack'}</p>
-          <p className="hidden truncate text-xs text-slate sm:block md:hidden lg:block">
-            {user.role === 'STUDENT' ? `${user.student_id} · ${user.category_label || 'Student'}` : 'Registrar’s Office'}
-          </p>
-        </div>
+        <div className="flex-1" />
+        {onSearch && (
+          <button
+            type="button"
+            onClick={onSearch}
+            className="hidden h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium text-slate transition-colors hover:border-navy/30 hover:text-navy lg:inline-flex"
+          >
+            <Search className="size-4" aria-hidden />
+            Find student
+          </button>
+        )}
         <button type="button" onClick={onBell} className={iconBtn} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
           <Bell className="size-[22px]" aria-hidden />
           <CountBadge value={unread} className="absolute -top-0.5 -right-0.5" />
         </button>
+        <div className="hidden min-w-0 text-right leading-tight md:block">
+          <p className="max-w-44 truncate text-sm font-semibold text-navy">{user.full_name}</p>
+          <p className="max-w-44 truncate text-xs text-slate">{isStudent ? user.student_id : user.role_label}</p>
+        </div>
         <AccountMenu user={user} onLogout={onLogout} />
       </div>
     </header>
@@ -265,12 +292,13 @@ function Sidebar({ nav, counts, onAction, onLogout, user }) {
   const Action = nav.action.icon
   return (
     <aside aria-label="Main" className="no-print fixed inset-y-0 left-0 z-40 hidden w-[272px] flex-col bg-navy text-sidebar-foreground lg:flex">
-      <div className="px-5 pt-6 pb-5">
-        <Link to={nav.home} aria-label="ClearTrack home">
+      {/* generous side padding so the logo ring is never clipped against the screen edge */}
+      <div className="px-6 pt-6 pb-5">
+        <Link to={nav.home} aria-label="ClearTrack home" className="inline-flex rounded-2xl p-1 focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none">
           <Logo tone="light" />
         </Link>
       </div>
-      <div className="px-4">
+      <div className="px-5">
         <motion.button
           type="button"
           onClick={onAction}
@@ -281,7 +309,7 @@ function Sidebar({ nav, counts, onAction, onLogout, user }) {
           {nav.action.label}
         </motion.button>
       </div>
-      <nav className="mt-5 flex-1 space-y-6 overflow-y-auto px-3 pb-4">
+      <nav className="mt-5 flex-1 space-y-6 overflow-y-auto px-4 pb-4">
         {nav.sections.map((section) => (
           <div key={section.title}>
             <p className="px-3 pb-2 text-xs font-bold tracking-[0.14em] text-white/55 uppercase">{section.title}</p>
@@ -307,8 +335,8 @@ function Sidebar({ nav, counts, onAction, onLogout, user }) {
           </div>
         ))}
       </nav>
-      <div className="m-3 flex items-center gap-3 rounded-2xl bg-white/8 p-3">
-        <Avatar name={user.full_name} className="from-gold to-gold-dark text-navy" />
+      <div className="mx-4 mb-4 flex items-center gap-3 rounded-2xl bg-white/8 p-3">
+        <Avatar name={user.full_name} src={user.avatar_url} className="from-gold to-gold-dark text-navy" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-white">{user.full_name}</p>
           <p className="truncate text-xs text-white/65">{user.student_id ?? user.role_label}</p>

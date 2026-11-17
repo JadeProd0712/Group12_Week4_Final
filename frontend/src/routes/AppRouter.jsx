@@ -1,26 +1,67 @@
-import { Route, Routes } from 'react-router-dom'
-import Landing from '@/pages/public/Landing'
+import { lazy } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import AppShell from '@/components/shell/AppShell'
 import Login from '@/pages/public/Login'
 import NotFound from '@/pages/public/NotFound'
-import SignedInPlaceholder from '@/pages/public/SignedInPlaceholder'
+import ComingNext from '@/pages/shared/ComingNext'
+import ProtectedRoute from './ProtectedRoute'
 
-// TEMPORARY until the Activate / Forgot Password screens are built.
-// There is no /register: students don't sign up — the school creates accounts.
+// Pages load only when opened (lighter on mobile data)
+const StudentHome = lazy(() => import('@/pages/student/Home'))
+const MyRequests = lazy(() => import('@/pages/student/MyRequests'))
+const RequestDetail = lazy(() => import('@/pages/student/RequestDetail'))
+const NewRequest = lazy(() => import('@/pages/student/NewRequest'))
+const Claims = lazy(() => import('@/pages/student/Claims'))
+const Help = lazy(() => import('@/pages/student/Help'))
+const Profile = lazy(() => import('@/pages/shared/Profile'))
+const Settings = lazy(() => import('@/pages/shared/Settings'))
+const RegistrarDashboard = lazy(() => import('@/pages/registrar/Dashboard'))
+const RequestList = lazy(() => import('@/pages/registrar/RequestList'))
+const RequestReview = lazy(() => import('@/pages/registrar/RequestReview'))
+const ActivityLog = lazy(() => import('@/pages/registrar/ActivityLog'))
+const Checklists = lazy(() => import('@/pages/registrar/Checklists'))
+
+// TEMPORARY until the Launch/Welcome, Activate and Password screens are built.
 const comingSoon = <NotFound title="Coming soon" message="This page is being built in a later step." />
 
 export default function AppRouter() {
   return (
     <Routes>
-      <Route path="/" element={<Landing />} />
+      {/* Welcome screen comes in Phase 2; for now "/" opens the login. */}
+      <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<Login />} />
       <Route path="/activate" element={comingSoon} />
       <Route path="/forgot-password" element={comingSoon} />
+      <Route path="/set-password" element={comingSoon} />
 
-      {/* TEMPORARY role landing pages (Step C adds real protection + the dashboard shell) */}
-      <Route path="/admin" element={<SignedInPlaceholder area="Super Admin" />} />
-      <Route path="/staff" element={<SignedInPlaceholder area="Department Staff" />} />
-      <Route path="/registrar" element={<SignedInPlaceholder area="Registrar" />} />
-      <Route path="/student" element={<SignedInPlaceholder area="Student" />} />
+      <Route element={<ProtectedRoute role="STUDENT" />}>
+        <Route path="/student" element={<AppShell />}>
+          <Route index element={<StudentHome />} />
+          <Route path="requests" element={<MyRequests />} />
+          <Route path="requests/:id" element={<RequestDetail />} />
+          <Route path="new" element={<NewRequest />} />
+          <Route path="claims" element={<Claims />} />
+          <Route path="help" element={<Help />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="*" element={<ComingNext />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute role="REGISTRAR" />}>
+        <Route path="/registrar" element={<AppShell />}>
+          <Route index element={<RegistrarDashboard />} />
+          {/* key = remount when switching queue ↔ history, so filters don't leak between them */}
+          <Route path="requests" element={<RequestList key="active" scope="active" />} />
+          <Route path="requests/:id" element={<RequestReview />} />
+          <Route path="history" element={<RequestList key="history" scope="history" />} />
+          <Route path="activity" element={<ActivityLog />} />
+          <Route path="checklists" element={<Checklists />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="*" element={<ComingNext />} />
+        </Route>
+      </Route>
 
       <Route path="*" element={<NotFound />} />
     </Routes>

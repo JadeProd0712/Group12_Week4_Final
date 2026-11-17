@@ -7,6 +7,7 @@ urlpatterns = [
     path("refresh/", views.RefreshView.as_view(), name="auth-refresh"),
     path("logout/", views.LogoutView.as_view(), name="auth-logout"),
     path("me/", views.MeView.as_view(), name="auth-me"),
+    path("me/avatar/", views.AvatarView.as_view(), name="auth-me-avatar"),
     path("activation/", views.ActivationRequestView.as_view(), name="auth-activation"),
     path("password/forgot/", views.ForgotPasswordView.as_view(), name="auth-password-forgot"),
     path("password/check/", views.TokenCheckView.as_view(), name="auth-password-check"),

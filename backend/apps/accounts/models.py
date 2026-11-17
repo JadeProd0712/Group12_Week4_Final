@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from .avatars import avatar_upload_path
 from .student_id import STUDENT_ID_EXAMPLE, normalize_student_id, validate_student_id_format
 
 
@@ -92,6 +93,8 @@ class User(AbstractUser):
     )
     is_email_verified = models.BooleanField(default=False)
     activated_at = models.DateTimeField(null=True, blank=True)
+    # Profile picture (optional). Always a cleaned 512x512 WebP, see avatars.py.
+    avatar = models.ImageField(upload_to=avatar_upload_path, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name", "last_name"]  # asked by createsuperuser

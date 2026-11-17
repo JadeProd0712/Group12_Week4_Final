@@ -2,6 +2,8 @@ import re
 
 from rest_framework import serializers
 
+from apps.accounts.models import StudentCategory
+
 from . import options
 from .models import (
     ChecklistTemplate,
@@ -173,6 +175,8 @@ class GraduationDetailsSerializer(serializers.Serializer):
 
 class RequestCreateSerializer(serializers.Serializer):
     request_type = serializers.ChoiceField(choices=RequestType.choices)
+    # Optional: GRADUATING or TRANSFERRING. Empty = the roster default.
+    category = serializers.ChoiceField(choices=StudentCategory.choices, required=False, allow_blank=True, default="")
     documents = serializers.ListField(child=serializers.CharField(), required=False, default=list)
     copy_type = serializers.CharField(required=False, allow_blank=True, default="")
     purpose = serializers.CharField(required=False, allow_blank=True, default="")

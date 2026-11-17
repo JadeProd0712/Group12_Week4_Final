@@ -1,8 +1,9 @@
 # ClearTrack — Student Clearance Portal
 
-A web system where graduating and transferring students request clearance online and
-track each office's approval in real time. Offices approve or reject with a reason, the
-Registrar gives the final verification, and the student downloads a clearance with a QR code.
+A web app where graduating and transferring students submit their clearance / document
+requests online and track the status in real time. Signatures are still collected on the
+paper form; the Registrar receives it, ticks each checklist item, and approves, returns or
+rejects the request, then marks it ready for claim and claimed.
 
 **Stack:** React + Vite + Tailwind CSS v4 + shadcn/ui · Django + Django REST Framework + JWT · SQLite (dev)
 
@@ -16,7 +17,7 @@ cd backend
 pip install -r requirements.txt
 copy .env.example .env          # then put a real SECRET_KEY in .env
 python manage.py migrate
-python manage.py createsuperuser   # this account becomes the first Super Admin
+python manage.py createsuperuser   # this account becomes a Registrar (and can open /admin/)
 
 # Frontend (new terminal)
 cd frontend
@@ -32,3 +33,30 @@ copy .env.example .env
 | Frontend | `cd frontend` → `npm run dev` | http://localhost:5173 |
 
 Health check: http://localhost:8000/api/health/ → `{"status": "ok"}`
+
+## Email (activation, password reset, "password changed")
+
+Without settings, emails are **printed in the backend terminal** (copy the link from there).
+
+To send real emails with **Brevo**:
+
+1. Create a free account at brevo.com.
+2. **Senders, domains & dedicated IPs → Senders**: add and verify the address the emails come from.
+3. **SMTP & API → API keys**: create a key.
+4. In `backend/.env` (never commit this file):
+   ```
+   BREVO_API_KEY=your-key-here
+   EMAIL_FROM=ClearTrack <the-verified-address@example.com>
+   ```
+5. Restart the backend and test: `python manage.py send_test_email you@example.com`
+
+Notes:
+- The free Brevo plan has a daily sending limit (about 300 emails/day at the time of writing). That is
+  plenty for a demo.
+- A free `@gmail.com` sender often lands in spam. For real use, send from the school's own domain
+  and add Brevo's **SPF and DKIM** records to that domain's DNS (Brevo shows the exact records).
+
+## Profile pictures
+
+Uploads are saved in `backend/media/avatars/` and served by Django only while `DEBUG=True`.
+For production, serve `/media/` from the web server or cloud storage.

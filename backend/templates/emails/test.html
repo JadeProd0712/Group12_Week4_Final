@@ -1,0 +1,7 @@
+{% extends "emails/_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 8px;font-size:22px;color:#0b3a4f;">Email is working</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.5;color:#5b6b7c;">This test message was sent by ClearTrack with <code>send_test_email</code>. If you can read it, activation and password reset emails will arrive too.</p>
+<a href="{{ link }}" style="display:inline-block;background:#f5b942;color:#0b3a4f;font-weight:700;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:999px;">Open ClearTrack</a>
+<p style="margin:20px 0 0;font-size:13px;color:#5b6b7c;">If this wasn't you, you can ignore this email.</p>
+{% endblock %}

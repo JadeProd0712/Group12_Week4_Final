@@ -85,10 +85,13 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {/* desktop: bottom-right · mobile: bottom, full width */}
+      {/* Toasts are NEVER at the bottom (they would cover the floating nav on phones).
+          phones: top center, 12px side margins · tablet/desktop: top right, 24px from the edge.
+          Both sit just below the 64px top bar (and the phone's notch / safe area). */}
       <section
         aria-label="Notifications"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-[100] flex flex-col gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[380px]"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+76px)] z-[120] flex flex-col gap-2.5 md:inset-x-auto md:right-6 md:w-[380px]"
       >
         <AnimatePresence initial={false}>
           {toasts.map((toast) => (

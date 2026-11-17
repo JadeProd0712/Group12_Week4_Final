@@ -88,8 +88,13 @@ def complete_password(token, password):
     token.used_at = timezone.now()
     token.save(update_fields=["used_at"])
     end_all_sessions(user)
-    _send(user, f"Your {SITE_NAME} password was set", "password_changed", {"login_link": f"{settings.FRONTEND_URL.rstrip('/')}/login"})
+    send_password_changed(user)
     return user
+
+
+def send_password_changed(user):
+    """Security notice: if it wasn't them, they know to contact the registrar."""
+    _send(user, f"Your {SITE_NAME} password was set", "password_changed", {"login_link": f"{settings.FRONTEND_URL.rstrip('/')}/login"})
 
 
 def mask_email(email):

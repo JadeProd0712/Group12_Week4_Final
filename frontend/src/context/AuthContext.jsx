@@ -59,6 +59,10 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ user, status, login, logout }), [user, status, login, logout])
+  // After a change to the account (e.g. a new profile picture), the server returns the
+  // fresh user; this puts it everywhere (top bar, sidebar, profile) at once.
+  const updateUser = useCallback((nextUser) => setUser(nextUser), [])
+
+  const value = useMemo(() => ({ user, status, login, logout, updateUser }), [user, status, login, logout, updateUser])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

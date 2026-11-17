@@ -34,6 +34,16 @@ export async function changePassword(payload) {
   return data
 }
 
+/** Profile picture: upload (a Blob/File) or remove. Both return the updated user. */
+export async function uploadAvatar(blob, filename = 'avatar.jpg') {
+  const form = new FormData()
+  form.append('avatar', blob, filename)
+  // The shared instance defaults to JSON; multipart lets the browser add the file boundary.
+  const { data } = await api.post('/auth/me/avatar/', form, { timeout: 30000, headers: { 'Content-Type': 'multipart/form-data' } })
+  return data
+}
+export const deleteAvatar = () => api.delete('/auth/me/avatar/').then((r) => r.data)
+
 /** Turns any login error into a safe, friendly message (never reveals if an account exists). */
 export function describeLoginError(error) {
   if (!error?.response) return 'Can’t reach the server. Check your connection and try again.'

@@ -9,17 +9,30 @@ from .student_id import normalize_student_id, validate_student_id_format
 class UserSerializer(serializers.ModelSerializer):
     """What the frontend is allowed to know about the logged-in user."""
 
+    # `category` (GRADUATING / TRANSFERRING) is only the roster default for new requests.
+    # It is NOT shown as the person's identity: everyone is simply a "Student".
     full_name = serializers.CharField(read_only=True)
     role_label = serializers.CharField(source="get_role_display", read_only=True)
-    category_label = serializers.CharField(source="get_category_display", read_only=True)
+    avatar_url = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = (
             "id", "email", "student_id", "first_name", "last_name", "full_name",
-            "role", "role_label", "program", "category", "category_label", "date_joined", "last_login",
+            "role", "role_label", "program", "category", "avatar_url", "date_joined", "last_login",
         )
         read_only_fields = fields
+
+    def get_avatar_url(self, user):
+        return avatar_url(user, self.context.get("request"))
+
+
+def avatar_url(user, request=None):
+    """Full URL of the profile picture (or None). The React app runs on another port, so it must be absolute."""
+    if not user.avatar:
+        return None
+    url = user.avatar.url
+    return request.build_absolute_uri(url) if request else url
 
 
 class LoginSerializer(serializers.Serializer):

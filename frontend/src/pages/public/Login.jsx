@@ -4,28 +4,34 @@ import { Link, Navigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, useReducedMotion } from 'motion/react'
 import { z } from 'zod'
-import { AlertCircle, ArrowLeft, Check, Clock, Loader2, LogIn } from 'lucide-react'
+import { AlertCircle, Check, Clock, LockKeyhole, LogIn, RadioTower, ShieldCheck } from 'lucide-react'
 import { describeLoginError } from '@/api/auth'
+import { Logo } from '@/components/common/Brand'
 import { PasswordField, TextField } from '@/components/common/FormField'
 import FullPageLoader from '@/components/common/FullPageLoader'
-import ProgressRing from '@/components/common/ProgressRing'
-import Seal from '@/components/common/Seal'
+import LoadingButton from '@/components/common/LoadingButton'
 import { homeFor } from '@/config/roles'
 import { site } from '@/config/site'
+import { STATUS, TRACK } from '@/config/status'
 import { STUDENT_ID_EXAMPLE, normalizeIdentifier } from '@/config/studentId'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
-import { fadeUp } from '@/lib/motion'
-import { btn } from '@/lib/styles'
+import { ease, fadeUp, stagger } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 // Only check that the fields aren't empty. No Student ID format check here:
 // wrong values simply get the generic "Incorrect ID/email or password."
 const schema = z.object({
-  identifier: z.string().trim().min(1, 'Enter your Student ID or school email.'),
+  identifier: z.string().trim().min(1, 'Enter your Student ID or email.'),
   password: z.string().min(1, 'Enter your password.'),
 })
 
+/**
+ * One login for everyone (Student ID or email + password). The role decides where you land.
+ *   phones          : brand row → "Welcome back" → form card → activate link → trust row
+ *   tablet/desktop  : split screen. Left = campus photo under a navy→ocean overlay with the
+ *                     real status steps; right = the same form.
+ */
 export default function Login() {
   const { status, user, login } = useAuth()
   const toast = useToast()
@@ -39,13 +45,20 @@ export default function Login() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
-    mode: 'onBlur', // validate when leaving a field, then live after the first error
+    // Validate only when the user presses Log in (no red error on an untouched field),
+    // then live while they fix it.
+    mode: 'onSubmit',
+    reValidateMode: 'onChange',
     defaultValues: { identifier: '', password: '' },
   })
 
-  // Autofocus the first field once the form is on screen
   useEffect(() => {
-    if (status === 'unauthenticated') setFocus('identifier')
+    document.title = `Log in | ${site.name}`
+  }, [])
+
+  // Autofocus the first field on larger screens only (on phones it would pop up the keyboard)
+  useEffect(() => {
+    if (status === 'unauthenticated' && window.matchMedia('(min-width: 768px)').matches) setFocus('identifier')
   }, [status, setFocus])
 
   const onSubmit = async ({ identifier, password }) => {
@@ -54,12 +67,8 @@ export default function Login() {
     const toastId = toast.pending({ key: 'login', title: 'Signing in…' })
     try {
       const loggedIn = await login(normalizeIdentifier(identifier), password)
-      toast.update(toastId, {
-        type: 'success',
-        title: `Welcome back, ${loggedIn.first_name || loggedIn.full_name}`,
-        message: undefined,
-      })
-      // Redirect happens below when status becomes "authenticated"
+      toast.update(toastId, { type: 'success', title: `Welcome back, ${loggedIn.first_name || loggedIn.full_name}`, message: undefined })
+      // The redirect happens below when status becomes "authenticated"
     } catch (error) {
       const message = describeLoginError(error)
       setFormError(message)
@@ -73,41 +82,31 @@ export default function Login() {
   if (status === 'authenticated' && user) return <Navigate to={homeFor(user.role)} replace />
 
   return (
-    <div className="min-h-svh bg-surface lg:grid lg:grid-cols-[1.05fr_1fr]">
-      <BrandPanel />
+    <div className="min-h-svh bg-surface md:grid md:grid-cols-[0.95fr_1fr] lg:grid-cols-[1.05fr_1fr]">
+      <PhotoPanel />
 
-      <main className="flex min-h-svh flex-col px-5 py-5 sm:px-8 lg:px-14">
-        {/* top bar: brand on mobile, back link everywhere */}
-        <div className="flex items-center justify-between">
-          <Link to="/" className="flex min-h-12 items-center gap-3 lg:invisible" aria-label={`${site.name} home`}>
-            <Seal className="size-9" />
-            <span className="leading-tight">
-              <span className="block text-[17px] font-bold text-navy">{site.name}</span>
-              <span className="block text-xs text-slate">{site.tagline}</span>
-            </span>
-          </Link>
-          <Link to="/" className={cn(btn.ghost, 'h-11 px-4 text-sm')}>
-            <ArrowLeft className="size-4" aria-hidden /> Back to home
-          </Link>
+      <main className="flex min-h-svh flex-col px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+20px)] sm:px-8 lg:px-14">
+        {/* brand row (phones only — on larger screens the photo panel carries the brand) */}
+        <div className="flex min-h-12 items-center md:hidden">
+          <Logo />
         </div>
 
         <motion.div
           initial={reduceMotion ? false : 'hidden'}
           animate="show"
-          variants={fadeUp}
-          className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10"
+          variants={stagger(0.06)}
+          className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8"
         >
-          <h1 className="text-3xl font-extrabold tracking-[-0.01em] text-navy sm:text-4xl">
-            Log in to <span className="text-ocean">{site.name}</span>
-          </h1>
-          <p className="mt-2 text-slate">
-            Students use their Student ID. Staff and registrar use their school email.
-          </p>
+          <motion.div variants={fadeUp}>
+            <h1 className="text-3xl font-extrabold tracking-[-0.01em] text-navy sm:text-4xl">Welcome back</h1>
+            <p className="mt-2 text-slate">Log in to check your document status.</p>
+          </motion.div>
 
-          <form
+          <motion.form
+            variants={fadeUp}
             onSubmit={handleSubmit(onSubmit)}
             noValidate
-            className="mt-8 rounded-2xl border border-line bg-white p-5 shadow-soft sm:p-7"
+            className="mt-7 rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
           >
             {/* Credential errors are announced politely to screen readers */}
             <div aria-live="polite">
@@ -138,87 +137,126 @@ export default function Login() {
               className="mt-5"
               error={errors.password?.message}
               labelAction={
-                <Link to="/forgot-password" className="text-sm font-semibold text-ocean hover:underline">
+                <Link to="/forgot-password" className="rounded text-sm font-semibold text-ocean hover:underline focus-visible:ring-2 focus-visible:ring-ocean focus-visible:outline-none">
                   Forgot password?
                 </Link>
               }
               {...register('password')}
             />
 
-            <button type="submit" disabled={isSubmitting} className={cn(btn.gold, 'mt-7 h-12 w-full disabled:cursor-wait disabled:opacity-80')}>
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden /> Signing in…
-                </>
-              ) : (
-                <>
-                  <LogIn className="size-4" aria-hidden /> Log in
-                </>
-              )}
-            </button>
-          </form>
+            <LoadingButton type="submit" icon={LogIn} loading={isSubmitting} loadingText="Signing in…" className="mt-7 w-full">
+              Log in
+            </LoadingButton>
+          </motion.form>
 
-          <p className="mt-6 text-center text-slate">
+          <motion.p variants={fadeUp} className="mt-6 text-center text-slate">
             First time here?{' '}
             <Link to="/activate" className="font-semibold text-ocean hover:underline">
               Activate your account
             </Link>
-          </p>
+          </motion.p>
+
+          <motion.ul variants={fadeUp} className="mt-8 flex items-center justify-center gap-x-4 gap-y-2 text-sm font-medium text-slate" aria-label="About ClearTrack">
+            <Trust icon={LockKeyhole} label="Secure" />
+            <span aria-hidden className="h-4 w-px bg-line" />
+            <Trust icon={RadioTower} label="Real-time" />
+            <span aria-hidden className="h-4 w-px bg-line" />
+            <Trust icon={ShieldCheck} label="Official" />
+          </motion.ul>
         </motion.div>
 
-        <p className="text-center text-xs text-slate">Official {site.tagline}</p>
+        <p className="text-center text-xs text-slate">
+          {site.school} · {site.office}
+        </p>
       </main>
     </div>
   )
 }
 
-/** Left panel on desktop: brand + a sample progress card. Hidden on mobile. */
-function BrandPanel() {
+function Trust({ icon: Icon, label }) {
   return (
-    // Campus photo slot: add the real photo later as a background here with a navy overlay.
-    <aside className="relative hidden overflow-hidden bg-gradient-to-br from-navy via-navy to-ocean p-12 text-white lg:flex lg:flex-col">
-      <span aria-hidden className="absolute -top-24 -right-24 size-96 rounded-full border border-white/10" />
-      <span aria-hidden className="absolute -bottom-32 -left-16 size-[28rem] rounded-full border border-white/10" />
+    <li className="flex items-center gap-1.5">
+      <Icon className="size-4 text-ocean" aria-hidden />
+      {label}
+    </li>
+  )
+}
 
-      <Link to="/" className="relative flex items-center gap-3">
-        <Seal className="size-11 ring-offset-navy" />
-        <span className="leading-tight">
-          <span className="block text-xl font-bold">{site.name}</span>
-          <span className="block text-sm text-white/70">{site.tagline}</span>
-        </span>
-      </Link>
+/**
+ * Left panel (tablet + desktop): campus photo under a navy→ocean overlay.
+ * Photo file: frontend/public/images/login-bg.jpg (replace the placeholder with the real campus photo).
+ * The steps are an illustration of the REAL request statuses (no offices).
+ */
+function PhotoPanel() {
+  const reduceMotion = useReducedMotion()
+  return (
+    <aside className="relative hidden overflow-hidden bg-navy text-white md:flex md:flex-col md:p-10 lg:p-12">
+      <motion.img
+        src="/images/login-bg.jpg"
+        alt=""
+        aria-hidden
+        className="absolute inset-0 size-full object-cover object-center"
+        initial={reduceMotion ? false : { opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.6, ease }}
+        fetchPriority="high"
+      />
+      {/* overlay keeps white text readable (contrast ≥ 4.5:1) over any photo */}
+      <div aria-hidden className="absolute inset-0 bg-linear-to-br from-navy/95 via-navy/88 to-ocean/80" />
 
-      <div className="relative my-auto max-w-md">
-        <h2 className="text-4xl leading-tight font-extrabold tracking-[-0.01em]">
-          Your clearance, <span className="text-gold">tracked online.</span>
-        </h2>
-        <p className="mt-4 text-lg text-white/75">See every office’s approval in one place.</p>
-
-        {/* SAMPLE CONTENT — illustration only */}
-        <div aria-hidden className="mt-10 flex items-center gap-6 rounded-2xl bg-white p-6 text-ink shadow-lift">
-          <ProgressRing value={5} total={7} caption="approved" size={110} stroke={10} />
-          <ul className="flex-1 space-y-2.5 text-sm">
-            {['Library', 'Finance'].map((office) => (
-              <li key={office} className="flex items-center gap-2">
-                <span className="grid size-5 place-items-center rounded-full bg-approved text-white">
-                  <Check className="size-3" strokeWidth={3} />
-                </span>
-                {office}
-                <span className="ml-auto text-xs font-semibold text-green-700">Approved</span>
-              </li>
-            ))}
-            <li className="flex items-center gap-2">
-              <span className="grid size-5 place-items-center rounded-full bg-pending/15 text-amber-600">
-                <Clock className="size-3" />
-              </span>
-              Registrar
-              <span className="ml-auto text-xs font-semibold text-amber-700">Pending</span>
-            </li>
-          </ul>
-        </div>
+      <div className="relative">
+        <Logo tone="light" />
       </div>
 
-      <p className="relative text-sm text-white/60">Official {site.tagline}</p>
+      <div className="relative my-auto max-w-md py-10">
+        <h2 className="text-3xl leading-tight font-extrabold tracking-[-0.01em] lg:text-4xl">
+          Check your document status <span className="text-gold">in real time.</span>
+        </h2>
+        <p className="mt-4 text-lg text-white/85">
+          Submit your request online, bring the signed form to the {site.office}, and follow every step from your phone.
+        </p>
+
+        <StepsPreview />
+      </div>
+
+      <p className="relative text-sm text-white/75">{site.school}</p>
     </aside>
+  )
+}
+
+/** Sample request moving through the real steps. Decorative only (aria-hidden). */
+function StepsPreview() {
+  const current = 2 // "Approved" is the current step in this sample
+  return (
+    <motion.ol
+      aria-hidden
+      variants={stagger(0.08, 0.2)}
+      initial="hidden"
+      animate="show"
+      className="mt-10 hidden rounded-3xl border border-white/15 bg-white/10 p-5 backdrop-blur-md lg:block"
+    >
+      {TRACK.map((code, i) => {
+        const meta = STATUS[code]
+        const done = i < current
+        const now = i === current
+        return (
+          <motion.li key={code} variants={fadeUp} className="relative flex items-center gap-3 py-2">
+            {i < TRACK.length - 1 && (
+              <span className={cn('absolute top-[38px] left-[15px] h-[calc(100%-28px)] w-0.5 rounded-full', done ? 'bg-gold' : 'bg-white/25')} />
+            )}
+            <span
+              className={cn(
+                'relative grid size-8 shrink-0 place-items-center rounded-full',
+                done ? 'bg-gold text-navy' : now ? 'bg-white text-navy ring-4 ring-gold/40' : 'bg-white/15 text-white/80',
+              )}
+            >
+              {done ? <Check className="size-4" strokeWidth={3} /> : now ? <meta.icon className="size-4" /> : <Clock className="size-4" />}
+            </span>
+            <span className={cn('flex-1 font-semibold', now ? 'text-white' : done ? 'text-white/90' : 'text-white/75')}>{meta.label}</span>
+            {now && <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-bold text-navy">Now</span>}
+          </motion.li>
+        )
+      })}
+    </motion.ol>
   )
 }

@@ -5,8 +5,8 @@ Stack: Django REST + SimpleJWT · React (Vite) + Tailwind v4 + TanStack Query + 
 Design: "Modern Campus Official" (tokens in frontend/src/index.css). Mobile-first PWA.
 
 ## How to work with me (updated 2026-11-16)
-- Work autonomously through `docs/PROJECT_PROGRESS.md` until the system is complete; commit after each
-  module; stop only for genuine blockers (missing credentials, destructive irreversible actions,
+- Work autonomously through `docs/PROJECT_PROGRESS.md` until the system is complete; do NOT git commit after each
+  module (only when I ask — it wastes usage); stop only for genuine blockers (missing credentials, destructive irreversible actions,
   business rules that cannot be inferred). If a session stops, read docs/PROJECT_PROGRESS.md + `git log` and resume.
 - Explain code simply in comments and reports — I want to learn it.
 - Preserve existing working code; don't touch unrelated files.
@@ -43,6 +43,10 @@ Design: "Modern Campus Official" (tokens in frontend/src/index.css). Mobile-firs
 - Page anatomy: app bar → page header (title, one-line description, ONE primary action) → optional stat strip
   → toolbar (search, chips, filter button, sort) → content → pagination / "Updated just now" → safe-area padding.
 - States: skeleton loading, EmptyState with next action, ErrorState with Retry, data. Spinners only in buttons.
+- Toasts: NEVER at the bottom (they cover the floating nav). Phones: top center, 12px side margins, below the
+  top bar + safe area. Tablet/desktop: top right, 24px from the edge, below the top bar. Max 3, 8–12px gap.
+- Top bar always shows the identity "ClearTrack" (never the page name; the page header has the title).
+  Users are just "Student" / "Registrar"; Graduating/Transferring is the category of a REQUEST only.
 - Actions: LoadingButton (disabled + spinner + verb "Saving…"), success/error toasts, inline field errors,
   ConfirmDialog for destructive/irreversible actions; backend rejects duplicates.
 - Navigation: floating bottom bar on phones (centered raised gold action), icon rail on tablet (768–1023px),

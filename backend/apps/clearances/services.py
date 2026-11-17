@@ -81,13 +81,17 @@ def build_items(request_obj, template):
 
 @transaction.atomic
 def create_request(student, data):
+    # Graduating / Transferring belongs to the REQUEST (it picks the checklist).
+    # The student chooses it in the wizard; the roster value is only the default.
+    data = dict(data)
+    category = data.pop("category", None) or student.category
     template = (
         ChecklistTemplate.objects.filter(
-            request_type=data["request_type"], category=student.category, is_active=True
+            request_type=data["request_type"], category=category, is_active=True
         ).prefetch_related("items").first()
     )
     if template is None:
-        raise WorkflowError("This request type isn't available for your student category.", field="request_type")
+        raise WorkflowError("This request type isn't available for that category.", field="request_type")
 
     # One open request per type: stops accidental duplicates (and double-taps on Submit).
     open_same = ClearanceRequest.objects.select_for_update().filter(
@@ -99,7 +103,7 @@ def create_request(student, data):
             status_code=409,
         )
 
-    req = ClearanceRequest.objects.create(student=student, category=student.category, **data)
+    req = ClearanceRequest.objects.create(student=student, category=category, **data)
     build_items(req, template)
     StatusHistory.objects.create(request=req, from_status="", to_status=Status.SUBMITTED, actor=student, note=req.student_note)
     title, message = STUDENT_MESSAGES[Status.SUBMITTED]

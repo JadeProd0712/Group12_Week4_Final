@@ -40,12 +40,12 @@ export default function AccountMenu({ user, onLogout }) {
   const body = (
     <>
       <div className="flex items-center gap-3 rounded-2xl bg-surface p-3">
-        <Avatar name={user.full_name} className="size-12 text-base" />
+        <Avatar name={user.full_name} src={user.avatar_url} className="size-12 text-base" />
         <div className="min-w-0">
           <p className="truncate font-bold text-navy">{user.full_name}</p>
           <p className="truncate text-sm text-slate">{user.student_id ?? user.email}</p>
           <span className="mt-1 inline-flex rounded-full bg-ocean-tint px-2 py-0.5 text-xs font-semibold text-ocean">
-            {user.role === 'STUDENT' ? `${user.category_label || 'Student'} student` : user.role_label}
+            {user.role_label}
           </span>
         </div>
       </div>
@@ -90,7 +90,7 @@ export default function AccountMenu({ user, onLogout }) {
         aria-label="Account menu"
         className={cn('rounded-full transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ocean focus-visible:ring-offset-2', open && 'ring-2 ring-ocean/30')}
       >
-        <Avatar name={user.full_name} />
+        <Avatar name={user.full_name} src={user.avatar_url} />
       </button>
 
       {isDesktop ? (

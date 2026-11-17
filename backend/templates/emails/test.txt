@@ -1,0 +1,7 @@
+Email is working.
+
+This test message was sent by ClearTrack (send_test_email). If you can read it,
+activation and password reset emails will arrive too.
+
+Open ClearTrack: {{ link }}
+— {{ school_name }} Registrar's Office

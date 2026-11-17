@@ -1,10 +1,12 @@
 from django.contrib.auth.models import update_last_login
+from django.core.cache import cache
 from django.db.models import Q
 from rest_framework import status
 from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.parsers import MultiPartParser
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
@@ -12,6 +14,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.activity_logs.models import log_activity
 
+from .avatars import AvatarError, process_avatar
 from .auth import clear_refresh_cookie, get_refresh_cookie, set_refresh_cookie
 from .models import User
 from .serializers import (
@@ -76,7 +79,7 @@ class LoginView(APIView):
         update_last_login(None, user)
         refresh = RefreshToken.for_user(user)
 
-        response = Response({"user": UserSerializer(user).data, "access": str(refresh.access_token)})
+        response = Response({"user": UserSerializer(user, context={"request": request}).data, "access": str(refresh.access_token)})
         set_refresh_cookie(response, str(refresh))
         return response
 
@@ -134,7 +137,50 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(UserSerializer(request.user).data)
+        return Response(UserSerializer(request.user, context={"request": request}).data)
+
+
+class AvatarView(APIView):
+    """
+    POST   /api/auth/me/avatar/  (multipart, field "avatar") → upload or replace the profile picture
+    DELETE /api/auth/me/avatar/                              → remove it (initials are shown instead)
+    """
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        upload = request.FILES.get("avatar")
+        if upload is None:
+            return Response({"avatar": ["Choose a photo to upload."]}, status=status.HTTP_400_BAD_REQUEST)
+        # Double-tap guard: while one upload is running, a second one gets 409.
+        lock = f"avatar-upload:{request.user.pk}"
+        if not cache.add(lock, 1, timeout=30):
+            return Response({"detail": "Your photo is still uploading."}, status=status.HTTP_409_CONFLICT)
+        try:
+            try:
+                clean = process_avatar(upload)
+            except AvatarError as error:
+                return Response({"avatar": [str(error)]}, status=status.HTTP_400_BAD_REQUEST)
+
+            user = request.user
+            old_name = user.avatar.name if user.avatar else None
+            user.avatar.save(clean.name, clean, save=False)
+            user.save(update_fields=["avatar"])
+            # Delete the old file only after the new one is saved, so a failure never leaves the user with nothing.
+            if old_name and old_name != user.avatar.name:
+                user.avatar.storage.delete(old_name)
+            return Response(UserSerializer(user, context={"request": request}).data)
+        finally:
+            cache.delete(lock)
+
+    def delete(self, request):
+        user = request.user
+        if user.avatar:
+            user.avatar.delete(save=False)  # removes the file from disk
+            user.avatar = ""
+            user.save(update_fields=["avatar"])
+        return Response(UserSerializer(user, context={"request": request}).data)
 
 
 # --- Activation + forgot password (one mechanism) ------------------------------
@@ -237,6 +283,10 @@ class ChangePasswordView(APIView):
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password"])
         tokens.end_all_sessions(user)  # other devices are signed out
+        try:
+            tokens.send_password_changed(user)
+        except Exception:  # the password IS changed; a mail outage must not undo that
+            pass
         refresh = RefreshToken.for_user(user)  # keep THIS device signed in
         response = Response({"detail": "Password changed.", "access": str(refresh.access_token)})
         set_refresh_cookie(response, str(refresh))

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { GraduationCap } from 'lucide-react'
 import { site } from '@/config/site'
 import { initials } from '@/lib/format'
@@ -39,17 +40,29 @@ export function Logo({ tone = 'dark', subtitle = true, className, markClassName 
   )
 }
 
-/** Initials avatar (no photo uploads in this system). */
-export function Avatar({ name, className }) {
+/**
+ * Round avatar: the profile photo if there is one, otherwise initials on a navy→ocean circle.
+ * Fixes the old "box behind the letters" bug: the circle clips its content (overflow-hidden)
+ * and the initials are plain text with no background of their own.
+ * Pass `src={user.avatar_url}`. If the photo fails to load, initials are shown instead.
+ */
+export function Avatar({ name, src, className }) {
+  // remember WHICH url failed, so a new photo gets a fresh try
+  const [failedSrc, setFailedSrc] = useState(null)
+  const showPhoto = Boolean(src) && failedSrc !== src
   return (
     <span
       aria-hidden
       className={cn(
-        'grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-navy to-ocean text-sm font-bold text-white',
+        'relative isolate grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-linear-to-br from-navy to-ocean text-sm font-bold text-white select-none',
         className,
       )}
     >
-      {initials(name)}
+      {showPhoto ? (
+        <img src={src} alt="" className="size-full object-cover" onError={() => setFailedSrc(src)} draggable={false} />
+      ) : (
+        <span className="leading-none">{initials(name)}</span>
+      )}
     </span>
   )
 }

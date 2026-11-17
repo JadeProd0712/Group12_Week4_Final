@@ -9,7 +9,6 @@ import Skeleton from '@/components/common/Skeleton'
 import { EmptyState, ErrorState } from '@/components/common/States'
 import StatusBadge from '@/components/common/StatusBadge'
 import { Avatar } from '@/components/common/Brand'
-import { CATEGORIES } from '@/config/status'
 import { formatDate } from '@/lib/format'
 
 /**
@@ -47,7 +46,7 @@ export default function SearchSheet({ open, onClose }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-bold text-navy">{s.full_name}</p>
                     <p className="truncate text-sm text-slate">
-                      {s.student_id} · {CATEGORIES[s.category] ?? '—'} · {s.program}
+                      Student · {s.student_id}{s.program ? ` · ${s.program}` : ''}
                     </p>
                   </div>
                   <StatusBadge account={s.account_status} />
