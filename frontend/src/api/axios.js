@@ -44,9 +44,15 @@ api.interceptors.request.use((config) => {
 let refreshPromise = null
 export function refreshAccessToken() {
   if (!refreshPromise) {
-    refreshPromise = axios
-      .post(`${baseURL}/auth/refresh/`, null, { withCredentials: true, timeout: 15000 })
+    const post = (config) => axios.request(config)
+    const first = { method: 'post', url: `${baseURL}/auth/refresh/`, withCredentials: true, timeout: 15000 }
+    const attempt = (config) =>
+      post(config)
+        .then((res) => (isWarmupResponse(res) ? retryWhileWaking(config, attempt) : res))
+        .catch((err) => (isWarmupResponse(err.response) && !err.isWarmupTimeout ? retryWhileWaking(config, attempt) : Promise.reject(err)))
+    refreshPromise = attempt(first)
       .then((res) => {
+        if (first._wakeTries) signal('cleartrack:wake-end')
         accessToken = res.data.access
         return accessToken
       })
@@ -63,12 +69,55 @@ export function refreshAccessToken() {
 
 const AUTH_ENDPOINTS = ['/auth/login/', '/auth/refresh/', '/auth/logout/']
 
+/*
+ * COLD START (Render free plan): after ~15 min without visitors the backend sleeps. The first
+ * request then gets Render's HTML "service waking up" page, or a 502/504 from the gateway, instead
+ * of our JSON. Such a request never reached Django, so sending it again is safe (also for POSTs
+ * like Activate / Forgot password / Login). We retry quietly and tell the app to show
+ * "Waking up the server…" (see components/common/WakeNotice.jsx).
+ */
+const WAKE_DELAYS = [2000, 4000, 6000, 8000, 10000, 12000] // ≈ 40 s in total
+const WAKE_TIMEOUT = 15000
+
+export function isWarmupResponse(response) {
+  if (!response) return false
+  if (response.status === 502 || response.status === 504) return true
+  const type = String(response.headers?.['content-type'] ?? '')
+  return type.includes('text/html') // our API never answers with HTML; Render's warm-up page does
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const signal = (name) => window.dispatchEvent(new Event(name))
+
+async function retryWhileWaking(config, sender) {
+  config._wakeTries = (config._wakeTries ?? 0) + 1
+  if (config._wakeTries > WAKE_DELAYS.length) {
+    signal('cleartrack:wake-end')
+    const error = new Error('The server is still starting.')
+    error.code = 'ERR_WARMING_UP'
+    error.isWarmupTimeout = true
+    error.config = config
+    throw error
+  }
+  signal('cleartrack:wake-start')
+  await sleep(WAKE_DELAYS[config._wakeTries - 1])
+  return sender({ ...config, timeout: WAKE_TIMEOUT })
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (isWarmupResponse(response)) return retryWhileWaking(response.config, api)
+    if (response.config?._wakeTries) signal('cleartrack:wake-end')
+    return response
+  },
   async (error) => {
     const request = error.config
-    const isAuthEndpoint = AUTH_ENDPOINTS.some((path) => request?.url?.includes(path))
+    // warm-up page / gateway error / no answer at all while the server boots → try again
+    const coldStart = isWarmupResponse(error.response) || (error.code === 'ERR_NETWORK' && request?._wakeTries)
+    if (request && coldStart && !error.isWarmupTimeout) return retryWhileWaking(request, api)
+    if (request?._wakeTries) signal('cleartrack:wake-end')
 
+    const isAuthEndpoint = AUTH_ENDPOINTS.some((path) => request?.url?.includes(path))
     if (error.response?.status === 401 && request && !request._retried && !isAuthEndpoint) {
       request._retried = true // only one retry per request
       try {
@@ -81,5 +130,13 @@ api.interceptors.response.use(
     return Promise.reject(error)
   },
 )
+
+/** Silently start waking the backend (Welcome, Login, Activate… call this when they open). */
+let warmed = false
+export function prewarmBackend() {
+  if (warmed) return
+  warmed = true
+  axios.get(`${baseURL}/health/`, { timeout: 60000 }).catch(() => {})
+}
 
 export default api

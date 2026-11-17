@@ -54,6 +54,8 @@ export function applyFieldErrors(error, setError, fields) {
  *  - not a network error at all       → a bug in the app (logged to the console)
  */
 export function describeNoResponse(error) {
+  if (error?.code === 'ERR_WARMING_UP') return 'The server is still starting. Please try again in a moment.'
+
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'You’re offline. Check your internet connection and try again.'
   if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') return 'The server took too long to answer. Please try again.'
   if (error?.code === 'ERR_NETWORK' || error?.isAxiosError) return 'Can’t reach the ClearTrack server. Make sure it’s running, then try again.'

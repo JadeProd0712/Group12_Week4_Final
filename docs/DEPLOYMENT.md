@@ -95,6 +95,24 @@ Then **Actions → Keep alive → Run workflow** once and check that it's green.
 10 minutes (GitHub may delay runs, and pauses schedules after ~60 days without repo activity).
 Backup: a free monitor at UptimeRobot or cron-job.org pointing at `…/api/health/` every 10 min.
 
+## Troubleshooting: backend asleep / "Service waking up"
+
+The **frontend** (static site) never sleeps. Only **cleartrack-api** does (free plan, ~15 min idle).
+
+- **The app now copes with it:** when the API answers with Render's warm-up page or a 502/504, the app
+  retries quietly for up to ~40 s and shows "Waking up the server…". Welcome, Login, Activate,
+  Forgot password and Set password also send one silent `/api/health/` call when they open, so the API
+  starts waking while the student reads.
+- **A whole page saying "waking up" after clicking an EMAIL button** means the email link points to the
+  BACKEND. Fix: `cleartrack-api` → Environment → `FRONTEND_URL` = your **frontend** address
+  (e.g. `https://cleartrack-0ww0.onrender.com`), no trailing slash. Links in emails sent before the fix
+  keep the old address; request a new link.
+- **Keep-alive ping** (cron-job.org, UptimeRobot or the GitHub workflow) must call the **backend**:
+  `https://cleartrack-api.onrender.com/api/health/` every 10 minutes, expecting HTTP 200. Check the job's
+  history; failed or missing runs mean the API sleeps again.
+- Still asleep after all that? Check the service isn't suspended and the free instance hours aren't used up
+  (Render dashboard). The only guaranteed fix is a paid instance.
+
 ## Resetting to "only the admin" (rare, dangerous)
 
 Deletes every student, request, notification, upload, log and every account except `ADMIN_EMAIL`.

@@ -15,6 +15,7 @@ import { landingFor } from '@/config/roles'
 import { site } from '@/config/site'
 import { STATUS, TRACK } from '@/config/status'
 import { STUDENT_ID_EXAMPLE, normalizeIdentifier } from '@/config/studentId'
+import { prewarmBackend } from '@/api/axios'
 import { useAuth } from '@/hooks/useAuth'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { useToast } from '@/hooks/useToast'
@@ -56,6 +57,7 @@ export default function Login() {
   })
 
   usePageTitle() // tab shows just "ClearTrack"
+  useEffect(() => prewarmBackend(), []) // wake the API while the visitor reads/types
 
   // Autofocus the first field on larger screens only (on phones it would pop up the keyboard)
   useEffect(() => {

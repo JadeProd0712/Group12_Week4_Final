@@ -5,6 +5,7 @@ import { GraduationCap } from 'lucide-react'
 import WelcomeScreen from '@/components/welcome/WelcomeScreen'
 import { landingFor } from '@/config/roles'
 import { site } from '@/config/site'
+import { prewarmBackend } from '@/api/axios'
 import { useAuth } from '@/hooks/useAuth'
 import { usePageTitle } from '@/hooks/usePageTitle'
 
@@ -39,6 +40,7 @@ export default function Welcome() {
   const [launching, setLaunching] = useState(() => !reduceMotion && !launchSeen())
 
   usePageTitle() // tab shows just "ClearTrack"
+  useEffect(() => prewarmBackend(), []) // wake the API while the visitor reads/types
 
   useEffect(() => {
     if (!launching) return
