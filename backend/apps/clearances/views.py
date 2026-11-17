@@ -15,15 +15,24 @@ from apps.accounts.models import Role, User
 from apps.activity_logs.models import ActivityLog
 from core.permissions import IsRegistrar, IsStudent
 
-from . import options, services
-from .models import ACTIVE_STATUSES, FINAL_STATUSES, ChecklistTemplate, ClearanceRequest, Status
+from . import services
+from .models import (
+    ACTIVE_STATUSES,
+    FINAL_STATUSES,
+    AppliesTo,
+    ClearanceRequest,
+    DocumentType,
+    FieldType,
+    ItemType,
+    Status,
+)
 from .serializers import (
     ItemUpdateSerializer,
     RequestCreateSerializer,
     RequestDetailSerializer,
     RequestItemSerializer,
     RequestListSerializer,
-    TemplateSerializer,
+    StudentDocumentTypeSerializer,
     TransitionSerializer,
 )
 
@@ -33,7 +42,7 @@ REGISTRAR = [IsAuthenticated, IsRegistrar]
 
 def with_progress(qs):
     """Adds checklist counts to each request (for progress bars)."""
-    return qs.select_related("student").annotate(
+    return qs.select_related("student").prefetch_related("documents").annotate(
         items_total=Count("items", distinct=True),
         items_done=Count("items", filter=Q(items__is_complete=True), distinct=True),
         required_total=Count("items", filter=Q(items__required=True), distinct=True),
@@ -45,6 +54,8 @@ def error_response(error):
     body = {"detail": error.message}
     if error.field:
         body = {error.field: [error.message], "detail": error.message}
+    if error.details:  # per-question messages, e.g. {"answers": {"purpose": "This field is required."}}
+        body[error.field or "answers"] = error.details
     return Response(body, status=error.status_code)
 
 
@@ -62,12 +73,12 @@ def apply_filters(qs, params):
         id_match = Q(pk=int(q.rsplit("-", 1)[-1])) if q.upper().startswith("CT-") and q.rsplit("-", 1)[-1].isdigit() else Q()
         qs = qs.filter(
             Q(student__student_id__icontains=q) | Q(student__first_name__icontains=q)
-            | Q(student__last_name__icontains=q) | Q(student__email__icontains=q) | id_match
+            | Q(student__last_name__icontains=q) | Q(student__email__icontains=q) | Q(title__icontains=q) | id_match
         )
     if statuses := [s for s in params.get("status", "").split(",") if s in Status.values]:
         qs = qs.filter(status__in=statuses)
-    if request_type := params.get("type"):
-        qs = qs.filter(request_type=request_type)
+    if (doc := params.get("document", "")).isdigit():  # requests that include this document type
+        qs = qs.filter(documents__document_type_id=int(doc)).distinct()
     if category := params.get("category"):
         qs = qs.filter(category=category)
     if start := parse_date(params.get("date_from")):
@@ -86,21 +97,32 @@ def apply_filters(qs, params):
 
 
 class OptionsView(APIView):
-    """GET /api/options/ — choice lists + checklist templates for forms."""
+    """GET /api/options/ — choice lists for forms and filters (document types come from their own endpoints)."""
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        templates = ChecklistTemplate.objects.filter(is_active=True).prefetch_related("items")
         return Response({
-            "documents": options.DOCUMENTS,
-            "copy_types": options.COPY_TYPES,
-            "purposes": options.PURPOSES,
-            "semesters": options.SEMESTERS,
-            "reminders": options.REMINDERS,
             "statuses": [{"code": c, "label": label} for c, label in Status.choices],
-            "templates": TemplateSerializer(templates, many=True).data,
+            "field_types": [{"code": c, "label": label} for c, label in FieldType.choices],
+            "item_types": [{"code": c, "label": label} for c, label in ItemType.choices],
+            "applies_to": [{"code": c, "label": label} for c, label in AppliesTo.choices],
+            "document_types": list(DocumentType.objects.values("id", "name", "icon", "is_active")),
         })
+
+
+class StudentDocumentTypesView(APIView):
+    """GET /api/student/document-types/?category=GRADUATING — active documents this student can request."""
+
+    permission_classes = STUDENT
+
+    def get(self, request):
+        category = request.query_params.get("category") or request.user.category or AppliesTo.GRADUATING
+        if category not in (AppliesTo.GRADUATING, AppliesTo.TRANSFERRING):
+            return Response({"category": ["Choose Graduating or Transferring."]}, status=400)
+        qs = DocumentType.objects.filter(is_active=True, archived_at__isnull=True, categories_allowed__in=[AppliesTo.BOTH, category])
+        qs = qs.prefetch_related("fields", "requirements")
+        return Response({"category": category, "results": StudentDocumentTypeSerializer(qs, many=True, context={"category": category}).data})
 
 
 # --- Student --------------------------------------------------------------------
@@ -296,13 +318,13 @@ class RegistrarExportView(APIView):
         out = io.StringIO()
         writer = csv.writer(out)
         writer.writerow([
-            "Reference", "Student ID", "Student name", "Program", "Category", "Request type", "Documents",
+            "Reference", "Student ID", "Student name", "Program", "Category", "Documents",
             "Status", "Submitted", "Closed", "Claim date", "OR number", "Amount", "Reason",
         ])
         for r in qs:
             writer.writerow([
                 r.reference, r.student.student_id, r.student.full_name, r.student.program, r.get_category_display(),
-                r.get_request_type_display(), "; ".join(RequestListSerializer().get_document_labels(r)),
+                "; ".join(f"{d.name} ({d.copy_option}, x{d.copies})" if d.copy_option else d.name for d in r.documents.all()),
                 r.get_status_display(), timezone.localtime(r.created_at).strftime("%Y-%m-%d %H:%M"),
                 timezone.localtime(r.closed_at).strftime("%Y-%m-%d %H:%M") if r.closed_at else "",
                 r.claim_date or "", r.or_number, r.amount if r.amount is not None else "", r.decision_reason,

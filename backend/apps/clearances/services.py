@@ -16,15 +16,25 @@ from django.utils import timezone
 from apps.activity_logs.models import log_activity
 from apps.notifications.models import notify
 
-from .models import ACTIVE_STATUSES, ChecklistTemplate, ClearanceRequest, RequestItem, Status, StatusHistory
+from .models import (
+    ACTIVE_STATUSES,
+    ClearanceRequest,
+    DocumentType,
+    RequestDocument,
+    RequestItem,
+    Status,
+    StatusHistory,
+    StudentUpload,
+)
 
 
 class WorkflowError(Exception):
-    def __init__(self, message, status_code=400, field=None):
+    def __init__(self, message, status_code=400, field=None, details=None):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
         self.field = field
+        self.details = details  # e.g. {answer key: message} for form answers
 
 
 @dataclass(frozen=True)
@@ -69,49 +79,92 @@ def notify_registrars(title, message, req):
         notify(registrar, title, message, kind=req.status, request=req)
 
 
-def build_items(request_obj, template):
+def build_items(request_obj, requirements):
+    """Creates the registrar's checklist from merged requirement dicts (see documents.merge_requirements)."""
     RequestItem.objects.bulk_create(
         RequestItem(
-            request=request_obj, label=t.label, item_type=t.item_type, issued_by=t.issued_by,
-            help_text=t.help_text, required=t.required, is_placeholder=t.is_placeholder, order=t.order,
+            request=request_obj, label=r["label"], item_type=r["item_type"], issued_by=r.get("issued_by", ""),
+            help_text=r.get("help_text", ""), required=r.get("required", True),
+            is_placeholder=r.get("is_placeholder", False), order=i,
         )
-        for t in template.items.all()
+        for i, r in enumerate(requirements)
     )
 
 
 @transaction.atomic
 def create_request(student, data):
-    # Graduating / Transferring belongs to the REQUEST (it picks the checklist).
-    # The student chooses it in the wizard; the roster value is only the default.
-    data = dict(data)
-    category = data.pop("category", None) or student.category
-    template = (
-        ChecklistTemplate.objects.filter(
-            request_type=data["request_type"], category=category, is_active=True
-        ).prefetch_related("items").first()
-    )
-    if template is None:
-        raise WorkflowError("This request type isn't available for that category.", field="request_type")
+    """
+    data = {
+      category: GRADUATING | TRANSFERRING   (optional; roster value is the default)
+      documents: [{document_type: id, copy_option: "Original", copies: 1}, ...]   (one or more)
+      answers: {field key: value}, student_note: ""
+    }
+    Takes a SNAPSHOT of every chosen document, merges fields + requirements, validates the answers.
+    """
+    from . import documents as docs_logic
 
-    # One open request per type: stops accidental duplicates (and double-taps on Submit).
-    open_same = ClearanceRequest.objects.select_for_update().filter(
-        student=student, request_type=data["request_type"], status__in=ACTIVE_STATUSES
-    )
-    if open_same.exists():
-        raise WorkflowError(
-            "You already have an open request of this type. Track it in My Requests, or cancel it first.",
-            status_code=409,
-        )
+    category = data.get("category") or student.category
+    chosen = data.get("documents") or []
+    if not chosen:
+        raise WorkflowError("Choose at least one document.", field="documents")
+    if len(chosen) > 10:
+        raise WorkflowError("Choose at most 10 documents in one request.", field="documents")
 
-    req = ClearanceRequest.objects.create(student=student, category=category, **data)
-    build_items(req, template)
+    ids = [c["document_type"] for c in chosen]
+    if len(set(ids)) != len(ids):
+        raise WorkflowError("Each document can be chosen only once.", field="documents")
+    types = {
+        d.pk: d
+        for d in DocumentType.objects.filter(pk__in=ids, is_active=True, archived_at__isnull=True).prefetch_related("fields", "requirements")
+    }
+    rows = []
+    for c in chosen:
+        doc = types.get(c["document_type"])
+        if doc is None or not doc.allows(category):
+            raise WorkflowError("One of the chosen documents isn't available for you anymore.", field="documents")
+        options_ = doc.copy_options or []
+        copy_option = c.get("copy_option") or (options_[0] if options_ else "")
+        if options_ and copy_option not in options_:
+            raise WorkflowError(f"Choose a valid copy type for {doc.name}.", field="documents")
+        copies = int(c.get("copies") or 1)
+        if copies < 1 or copies > max(1, doc.max_copies):
+            raise WorkflowError(f"{doc.name}: choose 1 to {max(1, doc.max_copies)} copies.", field="documents")
+        rows.append((doc, copy_option, copies, docs_logic.snapshot_of(doc)))
+
+    snapshots = [r[3] for r in rows]
+    fields = docs_logic.merge_fields(snapshots, category)
+    answers, errors = docs_logic.validate_answers(fields, data.get("answers"), student)
+    if errors:
+        raise WorkflowError("Check the highlighted answers.", field="answers", details=errors)
+
+    # Duplicate guard: the same set of documents already open (also stops double-taps on Submit).
+    wanted = sorted(ids)
+    for open_req in ClearanceRequest.objects.select_for_update().filter(student=student, status__in=ACTIVE_STATUSES):
+        if sorted(open_req.documents.values_list("document_type_id", flat=True)) == wanted:
+            raise WorkflowError(
+                f"You already have an open request for these documents ({open_req.reference}). Track it in My Requests, or cancel it first.",
+                status_code=409,
+            )
+
+    req = ClearanceRequest.objects.create(
+        student=student, category=category, title=" + ".join(r[0].name for r in rows)[:255],
+        form_snapshot=fields, answers=answers, student_note=data.get("student_note", ""),
+    )
+    for doc, copy_option, copies, snap in rows:
+        RequestDocument.objects.create(request=req, document_type=doc, name=doc.name, copy_option=copy_option, copies=copies, snapshot=snap)
+    build_items(req, docs_logic.merge_requirements(snapshots, category))
+    # attach uploaded files to this request (so registrars can open them)
+    upload_ids = [v["upload_id"] for v in answers.values() if isinstance(v, dict) and "upload_id" in v]
+    if upload_ids:
+        StudentUpload.objects.filter(pk__in=upload_ids, owner=student).update(request=req)
+
     StatusHistory.objects.create(request=req, from_status="", to_status=Status.SUBMITTED, actor=student, note=req.student_note)
     title, message = STUDENT_MESSAGES[Status.SUBMITTED]
     notify(student, title, message, kind=Status.SUBMITTED, request=req)
-    log_activity(student, "REQUEST_SUBMITTED", f"{student.full_name} submitted {req.get_request_type_display()}", req.reference, req)
+    log_activity(student, "REQUEST_SUBMITTED", f"{student.full_name} submitted {req.title}", req.reference, req)
     notify_registrars(
         "New request submitted",
-        f"{student.full_name} ({student.student_id}) submitted {req.get_request_type_display()} {req.reference}.",
+        f"{student.full_name} ({student.student_id}) submitted {req.title} ({req.reference}).",
         req,
     )
     return req
@@ -167,9 +220,8 @@ def transition(request_id, action_name, actor, expected_status=None, reason="", 
         req.amount = fields.get("amount")
         req.ready_at = now
     elif action.name == "resubmit":
-        for key in ("student_note", "details", "documents", "purpose", "purpose_other", "receiving_school", "copy_type"):
-            if key in fields:
-                setattr(req, key, fields[key])
+        if "student_note" in fields:
+            req.student_note = fields["student_note"]
         req.decision_reason = ""
     if action.target in (Status.CLAIMED, Status.REJECTED, Status.CANCELLED):
         req.closed_at = now

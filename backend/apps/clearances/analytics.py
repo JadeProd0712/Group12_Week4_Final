@@ -14,7 +14,6 @@ Returned blocks:
   by_category    Graduating vs Transferring
 """
 
-from collections import Counter
 from datetime import datetime, timedelta
 
 from django.core.cache import cache
@@ -22,13 +21,11 @@ from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F
 from django.db.models.functions import ExtractIsoWeekDay, TruncDate
 from django.utils import timezone
 
-from . import options
-from .models import ACTIVE_STATUSES, ClearanceRequest, RequestType, Status
+from .models import ACTIVE_STATUSES, ClearanceRequest, RequestDocument, Status
 
 RANGES = {"7d": 7, "30d": 30, "90d": 90}
 CACHE_SECONDS = 30
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-DOC_LABELS = {d["code"]: d["label"] for d in options.DOCUMENTS}
 
 
 def _window(days, offset=0):
@@ -100,13 +97,11 @@ def build_analytics(range_key):
     counts = dict(ClearanceRequest.objects.values("status").annotate(n=Count("id")).values_list("status", "n"))
     status = [{"status": code, "label": label, "count": counts.get(code, 0)} for code, label in Status.choices]
 
-    # Documents requested (each document on a Document Request counts once)
-    docs = Counter()
-    docs["Application for Graduation"] = in_range.filter(request_type=RequestType.GRADUATION_APPLICATION).count()
-    for codes in in_range.filter(request_type=RequestType.DOCUMENT_REQUEST).values_list("documents", flat=True):
-        for code in codes or []:
-            docs[DOC_LABELS.get(code, code)] += 1
-    ranked = [(label, n) for label, n in docs.most_common() if n]
+    # Documents requested (each document on a request counts once; names come from the snapshot)
+    ranked = list(
+        RequestDocument.objects.filter(request__in=in_range).values("name").annotate(n=Count("id")).order_by("-n", "name")
+        .values_list("name", "n")
+    )
     by_document = [{"label": label, "count": n} for label, n in ranked[:8]]
     other = sum(n for _, n in ranked[8:])
     if other:

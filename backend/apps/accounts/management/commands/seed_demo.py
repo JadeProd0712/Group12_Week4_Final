@@ -4,11 +4,11 @@ DEVELOPMENT ONLY: test accounts + two complete demo workflows.
     python manage.py seed_demo           # add demo requests if they don't exist yet
     python manage.py seed_demo --reset   # delete the demo students' requests and start over
 
-Demo 1: Juan Dela Cruz (023A-99999, GRADUATING)
+Demo 1: Juan Dela Cruz (023A-99999, graduating)
         Application for Graduation, Under Review, some items already checked,
-        plus an older Document Request that was claimed (shows History).
-Demo 2: Maria Santos (023A-99998, TRANSFERRING)
-        Document Request (Honorable Dismissal + TOR), just Submitted.
+        plus an older Good Moral request that was claimed (shows History).
+Demo 2: Maria Santos (023A-99998, transferring)
+        Honorable Dismissal + TOR in one request, just Submitted.
 All names, IDs and details are FAKE sample data.
 """
 
@@ -22,7 +22,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.activity_logs.models import ActivityLog
 from apps.clearances import services
-from apps.clearances.models import ClearanceRequest
+from apps.clearances.models import ClearanceRequest, DocumentType
 
 
 class Command(BaseCommand):
@@ -51,11 +51,13 @@ class Command(BaseCommand):
             self.stdout.write("Demo requests already exist (use --reset to start over).")
             return
 
-        # Juan: an older, finished Document Request (appears in History and Claims).
+        doc = {d.slug: d.pk for d in DocumentType.objects.all()}
+
+        # Juan: an older, finished Good Moral request (appears in History and Claims).
         old = services.create_request(juan, {
-            "request_type": "DOCUMENT_REQUEST", "documents": ["GOOD_MORAL"], "copy_type": "ORIGINAL",
-            "purpose": "EMPLOYMENT", "purpose_other": "", "receiving_school": "", "first_time_job_seeker": True,
-            "details": {}, "student_note": "",
+            "category": "GRADUATING",
+            "documents": [{"document_type": doc["certification-good-moral"], "copy_option": "Original", "copies": 1}],
+            "answers": {"purpose": "Employment", "year_entered": 2023, "first_time_job_seeker": True},
         })
         services.transition(old.pk, "receive", registrar)
         for item in old.items.all():
@@ -69,28 +71,27 @@ class Command(BaseCommand):
 
         # Juan: Application for Graduation, Under Review, 2 required items checked.
         grad = services.create_request(juan, {
-            "request_type": "GRADUATION_APPLICATION", "documents": [], "copy_type": "", "purpose": "",
-            "purpose_other": "", "receiving_school": "", "first_time_job_seeker": False, "student_note": "",
-            "details": {
-                "semester": "SECOND", "school_year": "2026-2027", "date_of_admission": "2023-08",
+            "category": "GRADUATING",
+            "documents": [{"document_type": doc["application-for-graduation"]}],
+            "answers": {
+                "semester": "Second semester", "school_year": "2026-2027", "date_of_admission": "August 2023",
                 "thesis_title": "ClearTrack: A Paperless Clearance Status Checker", "with_honors": False,
                 "contact_number": "0917 000 0000", "address": "Brgy. Sample, Lucena City, Quezon",
-                "subjects": [
-                    {"code": "IT 401", "title": "Capstone Project 2", "units": 3, "instructor": "Prof. A. Sample"},
-                    {"code": "IT 402", "title": "IT Practicum", "units": 6, "instructor": "Prof. B. Sample"},
-                    {"code": "GE 110", "title": "Ethics", "units": 3, "instructor": "Prof. C. Sample"},
-                ],
+                "subjects": "IT 401, 3, Prof. A. Sample\nIT 402, 6, Prof. B. Sample\nGE 110, 3, Prof. C. Sample",
             },
         })
         services.transition(grad.pk, "receive", registrar)
         for item in grad.items.filter(required=True)[:2]:
             services.set_item(grad.pk, item.pk, registrar, True)
 
-        # Maria: transferring Document Request, just submitted.
+        # Maria: transferring, Honorable Dismissal + TOR in ONE request, just submitted.
         services.create_request(maria, {
-            "request_type": "DOCUMENT_REQUEST", "documents": ["HONORABLE_DISMISSAL", "TOR"],
-            "copy_type": "ORIGINAL", "purpose": "TRANSFER", "purpose_other": "",
-            "receiving_school": "Sample State University", "first_time_job_seeker": False, "details": {},
+            "category": "TRANSFERRING",
+            "documents": [
+                {"document_type": doc["honorable-dismissal"], "copy_option": "Original"},
+                {"document_type": doc["transcript-of-records"], "copy_option": "Original", "copies": 1},
+            ],
+            "answers": {"purpose": "Transfer", "copy_for": "Sample State University", "year_entered": 2023},
             "student_note": "Transferring next semester.",
         })
 

@@ -21,14 +21,14 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
-from apps.clearances import options
-from apps.clearances.models import ChecklistTemplate, ClearanceRequest, RequestItem, Status, StatusHistory
+from apps.clearances.documents import merge_fields, merge_requirements, snapshot_of
+from apps.clearances.models import ClearanceRequest, DocumentType, RequestDocument, RequestItem, Status, StatusHistory
 from apps.clearances.services import build_items
 
-DOC_CODES = [d["code"] for d in options.DOCUMENTS]
 # rough "popularity" so the bar chart looks realistic (TOR and Good Moral asked most)
-DOC_WEIGHTS = {"TOR": 9, "GOOD_MORAL": 8, "HONORABLE_DISMISSAL": 6, "CERT_GRADES": 5, "CERT_ENROLLMENT": 4, "DIPLOMA": 4}
-PURPOSES = ["EMPLOYMENT", "TRANSFER", "FURTHER_STUDIES", "PRC_BOARD"]
+DOC_WEIGHTS = {"transcript-of-records": 9, "certification-good-moral": 8, "honorable-dismissal": 6,
+               "certification-enrollment": 4, "diploma": 4, "certification-graduation": 3}
+PURPOSES = ["Employment", "Transfer", "Further study", "PRC Board Examination"]
 
 
 class Command(BaseCommand):
@@ -46,8 +46,9 @@ class Command(BaseCommand):
         rng = random.Random(seed)
         students = list(User.objects.filter(role=Role.STUDENT, student_id__startswith="023A-999"))
         registrar = User.objects.filter(role=Role.REGISTRAR, is_active=True).first()
-        templates = {(t.request_type, t.category): t for t in ChecklistTemplate.objects.filter(is_active=True).prefetch_related("items")}
-        if not students or not registrar or not templates:
+        doc_types = list(DocumentType.objects.filter(is_active=True, archived_at__isnull=True).prefetch_related("fields", "requirements"))
+        snaps = {d.pk: snapshot_of(d) for d in doc_types}
+        if not students or not registrar or not doc_types:
             raise CommandError("Run `python manage.py seed_demo` first (needs demo students, a registrar and checklists).")
 
         now = timezone.now()
@@ -55,11 +56,16 @@ class Command(BaseCommand):
         for _ in range(count):
             student = rng.choice(students)
             category = rng.choice(["GRADUATING", "GRADUATING", "TRANSFERRING"])
-            kind = "GRADUATION_APPLICATION" if category == "GRADUATING" and rng.random() < 0.25 else "DOCUMENT_REQUEST"
-            template = templates.get((kind, category)) or templates.get(("DOCUMENT_REQUEST", category))
-            if template is None:
-                continue
-            kind = template.request_type
+            allowed = [d for d in doc_types if d.allows(category)]
+            grad = next((d for d in allowed if d.slug == "application-for-graduation"), None)
+            if grad and rng.random() < 0.25:
+                chosen = [grad]
+            else:
+                pool = [d for d in allowed if d is not grad]
+                if not pool:
+                    continue
+                weights = [DOC_WEIGHTS.get(d.slug, 1) for d in pool]
+                chosen = list({d.pk: d for d in rng.choices(pool, weights=weights, k=rng.choice([1, 1, 2, 3]))}.values())
 
             # weekdays are busier than weekends, mornings busier than evenings
             created = now - timedelta(days=rng.uniform(0, 89), hours=rng.uniform(0, 8))
@@ -68,18 +74,18 @@ class Command(BaseCommand):
 
             age_days = (now - created).days
             path = self._pick_path(rng, age_days)
-            docs = []
-            if kind == "DOCUMENT_REQUEST":
-                weights = [DOC_WEIGHTS.get(c, 2) for c in DOC_CODES]
-                docs = sorted(set(rng.choices(DOC_CODES, weights=weights, k=rng.choice([1, 1, 2, 3]))))
-
+            snapshots = [snaps[d.pk] for d in chosen]
+            fields = merge_fields(snapshots, category)
+            answers = {"purpose": rng.choice(PURPOSES), "year_entered": rng.choice([2021, 2022, 2023])} if grad not in chosen else {}
             req = ClearanceRequest.objects.create(
-                student=student, request_type=kind, category=category, status=path[-1], is_demo=True,
-                documents=docs, copy_type="ORIGINAL" if docs else "", purpose=rng.choice(PURPOSES) if docs else "",
-                receiving_school="Sample State University" if category == "TRANSFERRING" and docs else "",
+                student=student, category=category, status=path[-1], is_demo=True,
+                title=" + ".join(d.name for d in chosen)[:255], form_snapshot=fields, answers=answers,
                 student_note="Demo history (fake data).",
             )
-            build_items(req, template)
+            for d in chosen:
+                RequestDocument.objects.create(request=req, document_type=d, name=d.name, snapshot=snaps[d.pk],
+                                               copy_option=(d.copy_options or [""])[0], copies=1)
+            build_items(req, merge_requirements(snapshots, category))
 
             # walk through the statuses with realistic gaps (in days)
             stamps = {"created_at": created}

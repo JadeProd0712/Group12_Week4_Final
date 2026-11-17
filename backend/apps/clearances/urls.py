@@ -4,6 +4,7 @@ from apps.accounts import roster_views as roster
 from apps.activity_logs.views import ActivityListView
 from apps.dashboard import views as pings
 
+from . import document_views as dt
 from . import views
 
 urlpatterns = [
@@ -11,6 +12,9 @@ urlpatterns = [
     # Student
     path("student/ping/", pings.student_ping, name="student-ping"),
     path("student/summary/", views.StudentSummaryView.as_view(), name="student-summary"),
+    path("student/document-types/", views.StudentDocumentTypesView.as_view(), name="student-document-types"),
+    path("student/uploads/", dt.StudentUploadView.as_view(), name="student-uploads"),
+    path("student/uploads/<int:pk>/", dt.UploadDownloadView.as_view(owner_only=True)),
     path("student/requests/", views.StudentRequestListCreateView.as_view(), name="student-requests"),
     path("student/requests/<int:pk>/", views.StudentRequestDetailView.as_view(), name="student-request"),
     path("student/requests/<int:pk>/cancel/", views.StudentRequestActionView.as_view(action_name="cancel")),
@@ -25,6 +29,14 @@ urlpatterns = [
     path("registrar/requests/<int:pk>/", views.RegistrarRequestDetailView.as_view(), name="registrar-request"),
     path("registrar/requests/<int:pk>/transition/", views.RegistrarTransitionView.as_view()),
     path("registrar/requests/<int:pk>/items/<int:item_pk>/", views.RegistrarItemView.as_view()),
+    # Registrar — document types (forms + checklists as data)
+    path("registrar/document-types/", dt.DocumentTypeListCreateView.as_view(), name="registrar-document-types"),
+    path("registrar/document-types/reorder/", dt.DocumentTypeReorderView.as_view()),
+    path("registrar/document-types/<int:pk>/", dt.DocumentTypeDetailView.as_view()),
+    path("registrar/document-types/<int:pk>/duplicate/", dt.DocumentTypeActionView.as_view(action="duplicate")),
+    path("registrar/document-types/<int:pk>/archive/", dt.DocumentTypeActionView.as_view(action="archive")),
+    path("registrar/document-types/<int:pk>/restore/", dt.DocumentTypeActionView.as_view(action="restore")),
+    path("registrar/uploads/<int:pk>/", dt.UploadDownloadView.as_view(owner_only=False)),
     # Registrar — students roster + import
     path("registrar/students/", roster.StudentListCreateView.as_view(), name="registrar-students"),
     path("registrar/students/summary/", roster.StudentSummaryView.as_view()),
