@@ -22,6 +22,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("This command only runs when DEBUG=True.")
+        if getattr(settings, "USE_REMOTE_DB", False):
+            raise CommandError("Refusing: DATABASE_TYPE=postgres is the LIVE Supabase database. Demo data only goes into SQLite (DATABASE_TYPE=sqlite).")
         demo = ClearanceRequest.objects.filter(is_demo=True)
         ActivityLog.objects.filter(request__in=demo).delete()
         Notification.objects.filter(request__in=demo).delete()

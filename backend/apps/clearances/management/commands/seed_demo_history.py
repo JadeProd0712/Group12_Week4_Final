@@ -42,6 +42,8 @@ class Command(BaseCommand):
     def handle(self, *args, count, seed, **options):
         if not settings.DEBUG:
             raise CommandError("This command only runs when DEBUG=True. Never use it in production.")
+        if getattr(settings, "USE_REMOTE_DB", False):
+            raise CommandError("Refusing: DATABASE_TYPE=postgres is the LIVE Supabase database. Demo data only goes into SQLite (DATABASE_TYPE=sqlite).")
         call_command("seed_dev_users", verbosity=0)
         rng = random.Random(seed)
         students = list(User.objects.filter(role=Role.STUDENT, student_id__startswith="023A-999"))

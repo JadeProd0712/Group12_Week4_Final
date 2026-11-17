@@ -20,6 +20,8 @@ services:
         value: "3.14.0"
       - key: DEBUG
         value: "False"
+      - key: DATABASE_TYPE
+        value: postgres
       - key: SECRET_KEY
         generateValue: true          # Render makes a long random value
       # Database: Supabase → Connect → Session pooler (host ends in pooler.supabase.com, port 5432)

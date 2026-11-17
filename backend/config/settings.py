@@ -114,8 +114,25 @@ POSTGRES_HOST = env("POSTGRES_HOST", default="")
 # Safety: on YOUR computer (DEBUG=True) the cloud database is used only if you ask for it with
 # USE_REMOTE_DB=true. Otherwise local work (seed_demo, test clicks) could land in production data.
 # On the host (DEBUG=False) Postgres is always used.
-USE_REMOTE_DB = (not DEBUG) or env.bool("USE_REMOTE_DB", default=False)
-if (DATABASE_URL or POSTGRES_HOST) and USE_REMOTE_DB:
+# ONE switch, like the AGRICE project:
+#   DATABASE_TYPE=sqlite    → local file backend/db.sqlite3 (your test data)
+#   DATABASE_TYPE=postgres  → Supabase (DATABASE_URL or the POSTGRES_* values) = the LIVE data
+# If DATABASE_TYPE isn't set: production uses Postgres, your computer uses SQLite
+# (USE_REMOTE_DB=true still works as the old way to say "postgres").
+DATABASE_TYPE = env("DATABASE_TYPE", default="").strip().lower()
+if DATABASE_TYPE in ("postgres", "postgresql", "supabase"):
+    USE_REMOTE_DB = True
+elif DATABASE_TYPE == "sqlite":
+    USE_REMOTE_DB = False
+elif DATABASE_TYPE:
+    raise ImproperlyConfigured(f"DATABASE_TYPE must be 'sqlite' or 'postgres', not '{DATABASE_TYPE}'.")
+else:
+    USE_REMOTE_DB = (not DEBUG) or env.bool("USE_REMOTE_DB", default=False)
+if USE_REMOTE_DB and not (DATABASE_URL or POSTGRES_HOST):
+    raise ImproperlyConfigured("DATABASE_TYPE=postgres needs DATABASE_URL or POSTGRES_HOST (and the other POSTGRES_* values).")
+if not DEBUG and not USE_REMOTE_DB:
+    raise ImproperlyConfigured("Production can't use SQLite (the host wipes the disk). Set DATABASE_TYPE=postgres.")
+if USE_REMOTE_DB:
     if DATABASE_URL:
         _db = dj_database_url.parse(DATABASE_URL, conn_max_age=60, conn_health_checks=True, ssl_require=True)
     else:

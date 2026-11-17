@@ -72,3 +72,10 @@ class DevCommandsRefuseInProductionTests(TestCase):
             with self.settings(DEBUG=False), self.assertRaises(CommandError, msg=name):
                 call_command(name, stdout=StringIO())
         self.assertFalse(User.objects.filter(email__endswith="@cleartrack.test").exists())
+
+
+class LiveDatabaseGuardTests(TestCase):
+    def test_demo_commands_refuse_on_the_live_database(self):
+        for name in ("seed_demo", "seed_dev_users", "seed_demo_history", "clear_demo_history"):
+            with self.settings(DEBUG=True, USE_REMOTE_DB=True), self.assertRaises(CommandError, msg=name):
+                call_command(name, stdout=StringIO())
