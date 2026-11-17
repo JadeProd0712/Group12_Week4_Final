@@ -21,6 +21,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 
+from core.csv_safe import SafeWriter
+
 from .models import ImportBatch, ImportRejectedRow, Role, StudentCategory, User
 from .student_id import STUDENT_ID_EXAMPLE, normalize_student_id, validate_student_id_format
 
@@ -235,12 +237,11 @@ def save_import(file_name, results, uploaded_by):
 
 def rows_to_csv(rows, with_reason=False):
     """rows: iterable of (data dict, reasons list)."""
-    out = io.StringIO()
-    writer = csv.writer(out)
+    writer = SafeWriter()  # BOM for Excel + formula (CSV injection) escaping
     writer.writerow(COLUMNS + (["reason"] if with_reason else []))
     for data, reasons in rows:
         line = [data.get(c, "") for c in COLUMNS]
         if with_reason:
             line.append(" ".join(reasons))
         writer.writerow(line)
-    return "﻿" + out.getvalue()  # BOM so Excel opens accents correctly
+    return writer.text()

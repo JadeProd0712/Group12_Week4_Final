@@ -90,19 +90,39 @@ export const fetchImports = (params) => get('/registrar/imports/', cleanParams(p
 export const fetchImport = (id) => get(`/registrar/imports/${id}/`)
 
 /**
- * Downloads a CSV from an authenticated endpoint (a plain <a href> can't send our token).
+ * Downloads a file (CSV) from an authenticated endpoint. A plain <a href> can't send our
+ * login token, so we fetch it as a "blob" (raw file bytes) and then make the browser save it.
  *   downloadFile('/registrar/requests/export.csv', { scope: 'history' }, 'history.csv')
+ *
+ * Works on localhost with no internet: the file is made by your own Django server.
  */
 export async function downloadFile(url, params, fallbackName) {
-  const response = await api.get(url, { params: cleanParams(params), responseType: 'blob', timeout: 60000 })
+  let response
+  try {
+    response = await api.get(url, { params: cleanParams(params), responseType: 'blob', timeout: 60000 })
+  } catch (error) {
+    // Error bodies also arrive as a blob; turn them back into JSON so the real reason can be shown.
+    const data = error?.response?.data
+    if (data instanceof Blob) {
+      try {
+        error.response.data = JSON.parse(await data.text())
+      } catch {
+        error.response.data = {}
+      }
+    }
+    throw error
+  }
+  // filename from the server (needs CORS_EXPOSE_HEADERS = Content-Disposition), else the fallback
   const disposition = response.headers['content-disposition'] ?? ''
-  const name = /filename="?([^"]+)"?/.exec(disposition)?.[1] ?? fallbackName
+  const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName
   const href = URL.createObjectURL(response.data)
   const link = document.createElement('a')
   link.href = href
   link.download = name
+  link.rel = 'noopener'
   document.body.appendChild(link)
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(href), 1000)
+  return name
 }

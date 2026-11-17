@@ -1,4 +1,5 @@
 import api, { setAccessToken } from './axios'
+import { describeNoResponse } from '@/lib/errors'
 
 /** POST /auth/login/ → saves the access token in memory and returns the user. */
 export async function loginRequest(identifier, password) {
@@ -46,7 +47,7 @@ export const deleteAvatar = () => api.delete('/auth/me/avatar/').then((r) => r.d
 
 /** Turns any login error into a safe, friendly message (never reveals if an account exists). */
 export function describeLoginError(error) {
-  if (!error?.response) return 'Can’t reach the server. Check your connection and try again.'
+  if (!error?.response) return describeNoResponse(error)
   const { status, data } = error.response
   if (status === 401) return data?.detail ?? 'Incorrect ID/email or password.'
   if (status === 429) return data?.detail ?? 'Too many login attempts. Please wait a moment and try again.'

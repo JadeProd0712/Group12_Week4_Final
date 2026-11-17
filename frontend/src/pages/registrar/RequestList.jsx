@@ -102,7 +102,7 @@ export default function RequestList({ scope = 'active' }) {
           isHistory ? 'Claimed, rejected and cancelled requests. Search, filter and export.' : 'Open requests, oldest first. Tap one to review it.'
         }
         action={
-          <LoadingButton variant={isHistory ? 'gold' : 'outline'} icon={Download} loading={exporting} loadingText="Exporting…" onClick={onExport}>
+          <LoadingButton variant={isHistory ? 'gold' : 'outline'} icon={Download} loading={exporting} loadingText="Preparing…" onClick={onExport}>
             Export CSV
           </LoadingButton>
         }

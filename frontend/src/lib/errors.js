@@ -3,7 +3,7 @@
  *   describeError(error, 'Couldn’t save your request.')
  */
 export function describeError(error, fallback = 'Something went wrong. Please try again.') {
-  if (!error?.response) return 'Can’t reach the server. Check your connection and try again.'
+  if (!error?.response) return describeNoResponse(error)
   const { status, data } = error.response
   if (status === 429) return data?.detail ?? 'Too many attempts. Please wait a moment and try again.'
   if (status === 403) return 'You don’t have permission to do this.'
@@ -44,4 +44,19 @@ export function applyFieldErrors(error, setError, fields) {
     }
   }
   return applied
+}
+
+/**
+ * No response from the server. Say the REAL reason instead of always blaming the internet:
+ *  - the device is offline            → "You're offline"
+ *  - the request took too long        → timeout
+ *  - the server didn't answer at all  → backend not running / unreachable (common on localhost)
+ *  - not a network error at all       → a bug in the app (logged to the console)
+ */
+export function describeNoResponse(error) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'You’re offline. Check your internet connection and try again.'
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') return 'The server took too long to answer. Please try again.'
+  if (error?.code === 'ERR_NETWORK' || error?.isAxiosError) return 'Can’t reach the ClearTrack server. Make sure it’s running, then try again.'
+  console.error(error) // a real bug: keep the details for the developer
+  return 'Something went wrong in the app. Please try again.'
 }

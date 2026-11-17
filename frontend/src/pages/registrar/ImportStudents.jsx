@@ -128,7 +128,7 @@ export default function ImportStudents() {
               <p className="text-sm text-slate">
                 Fill one student per row. Category is <strong className="text-ink">Graduating</strong> or <strong className="text-ink">Transferring</strong>. Excel files (.xlsx) work too; only the first sheet is read.
               </p>
-              <LoadingButton variant="outline" className="mt-4" icon={Download} loading={templateLoading} loadingText="Downloading…" onClick={getTemplate}>
+              <LoadingButton variant="outline" className="mt-4" icon={Download} loading={templateLoading} loadingText="Preparing…" onClick={getTemplate}>
                 Download template (CSV)
               </LoadingButton>
             </SectionCard>
@@ -320,7 +320,7 @@ export function ExportRejected({ batch, variant = 'gold' }) {
     }
   }
   return (
-    <LoadingButton variant={variant} icon={Download} loading={loading} loadingText="Exporting…" onClick={run}>
+    <LoadingButton variant={variant} icon={Download} loading={loading} loadingText="Preparing…" onClick={run}>
       Export rejected rows (CSV)
     </LoadingButton>
   )

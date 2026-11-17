@@ -138,7 +138,7 @@ export default function AnalyticsPanel() {
               {asTable ? 'View as charts' : 'View as table'}
             </button>
           )}
-          <LoadingButton variant="outline" className="h-11 px-4 text-sm" icon={Download} loading={exporting} loadingText="Exporting…" onClick={onExport}>
+          <LoadingButton variant="outline" className="h-11 px-4 text-sm" icon={Download} loading={exporting} loadingText="Preparing…" onClick={onExport}>
             Export CSV
           </LoadingButton>
         </div>

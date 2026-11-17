@@ -149,6 +149,8 @@ CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"]
 )
 CORS_ALLOW_CREDENTIALS = True  # allow the browser to send the refresh cookie
+# Let the React app read the file name of CSV downloads (Content-Disposition is hidden by default).
+CORS_EXPOSE_HEADERS = ["Content-Disposition"]
 
 # ---------------------------------------------------------------------------
 # Internationalization

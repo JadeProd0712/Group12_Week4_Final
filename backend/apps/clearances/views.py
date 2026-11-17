@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import Role, User
 from apps.activity_logs.models import ActivityLog
+from core.csv_safe import SafeWriter
 from core.permissions import IsRegistrar, IsStudent
 
 from . import services
@@ -315,8 +316,7 @@ class RegistrarExportView(APIView):
         scope = request.query_params.get("scope", "history")
         qs = qs.filter(status__in=FINAL_STATUSES if scope == "history" else ACTIVE_STATUSES).order_by("-created_at")
         qs = apply_filters(qs, request.query_params)
-        out = io.StringIO()
-        writer = csv.writer(out)
+        writer = SafeWriter()  # escapes =, +, -, @ so Excel never runs a cell as a formula
         writer.writerow([
             "Reference", "Student ID", "Student name", "Program", "Category", "Documents",
             "Status", "Submitted", "Closed", "Claim date", "OR number", "Amount", "Reason",
@@ -329,7 +329,7 @@ class RegistrarExportView(APIView):
                 timezone.localtime(r.closed_at).strftime("%Y-%m-%d %H:%M") if r.closed_at else "",
                 r.claim_date or "", r.or_number, r.amount if r.amount is not None else "", r.decision_reason,
             ])
-        response = HttpResponse("﻿" + out.getvalue(), content_type="text/csv; charset=utf-8")
+        response = HttpResponse(writer.text(), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="cleartrack-{scope}-{timezone.localdate()}.csv"'
         return response
 
@@ -371,8 +371,7 @@ class RegistrarAnalyticsView(APIView):
         data = get_analytics(range_key)
         if request.query_params.get("export") != "csv":
             return Response(data)
-        out = io.StringIO()
-        w = csv.writer(out)
+        w = SafeWriter()
         w.writerow(["ClearTrack summary", f"{data['start']} to {data['end']}"])
         w.writerow([])
         w.writerow(["Measure", "This period", "Previous period", "Change %"])
@@ -389,6 +388,6 @@ class RegistrarAnalyticsView(APIView):
         w.writerow(["Document", "Requests"])
         for row in data["by_document"]:
             w.writerow([row["label"], row["count"]])
-        response = HttpResponse("﻿" + out.getvalue(), content_type="text/csv; charset=utf-8")
+        response = HttpResponse(w.text(), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="cleartrack-summary-{range_key}-{data["end"]}.csv"'
         return response
