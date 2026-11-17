@@ -5,6 +5,9 @@ import { MotionConfig } from 'motion/react'
 import './index.css'
 import App from './App.jsx'
 
+// Dev only: console warning if any page scrolls sideways (removed from the production build)
+if (import.meta.env.DEV) import('./lib/devOverflowCheck').then((m) => m.startOverflowCheck())
+
 // TanStack Query handles fetching, caching and (later) live polling.
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false } },

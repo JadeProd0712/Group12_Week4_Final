@@ -121,7 +121,7 @@ export default function RequestReview() {
       <Page>
         <Skeleton className="h-9 w-64" />
         <Skeleton className="h-24 w-full rounded-2xl" />
-        <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <Skeleton className="h-96 w-full rounded-2xl" />
           <Skeleton className="h-72 w-full rounded-2xl" />
         </div>
@@ -161,7 +161,7 @@ export default function RequestReview() {
 
         <NextStepBanner r={r} meta={meta} missing={missing} />
 
-        <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-5">
             <SectionCard
               title="Checklist"

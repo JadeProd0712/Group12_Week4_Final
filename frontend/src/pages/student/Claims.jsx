@@ -31,7 +31,7 @@ export default function Claims() {
       ) : ready.data.results.length === 0 ? (
         <EmptyState icon={PackageCheck} title="Nothing to claim yet" message="When the Registrar marks a request ready, it shows up here with the claim date." />
       ) : (
-        <motion.ul variants={stagger(0.05)} initial="hidden" animate="show" className="grid gap-4 lg:grid-cols-2">
+        <motion.ul variants={stagger(0.05)} initial="hidden" animate="show" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {ready.data.results.map((r) => (
             <motion.li key={r.id} variants={fadeUp} className={cn(card, 'overflow-hidden')}>
               <div className="bg-gradient-to-br from-navy to-ocean p-4 text-white">

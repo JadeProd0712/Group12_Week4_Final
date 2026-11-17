@@ -83,7 +83,7 @@ export default function Login() {
   if (status === 'authenticated' && user) return <Navigate to={homeFor(user.role)} replace />
 
   return (
-    <div className="min-h-svh bg-surface md:grid md:grid-cols-[0.95fr_1fr] lg:grid-cols-[1.05fr_1fr]">
+    <div className="min-h-svh bg-surface md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <PhotoPanel />
 
       <main className="flex min-h-svh flex-col px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+20px)] sm:px-8 lg:px-14">

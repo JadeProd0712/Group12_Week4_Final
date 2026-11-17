@@ -51,6 +51,9 @@ Design: "Modern Campus Official" (tokens in frontend/src/index.css). Mobile-firs
   ConfirmDialog for destructive/irreversible actions; backend rejects duplicates.
 - Navigation: floating bottom bar on phones (centered raised gold action), icon rail on tablet (768–1023px),
   full navy sidebar on desktop (≥1024px), defined once in `config/nav.js`. Hamburger "More" for secondary pages.
+- Layout: no fixed or sticky UI inside transformed ancestors; no horizontal overflow on any route
+  (grids always have a base `grid-cols-1` and use `minmax(0,1fr)`, flex children that truncate get `min-w-0`).
+  Dev builds log `[overflow]` warnings in the console.
 - Data: cards on phones, tables on desktop (no sideways page scroll), status = icon + text + color, counts > 9 → "9+".
 - Forms: one column, labels above, helper text, step progress for wizards, native date picker.
 - Motion: transform/opacity only, 150–250 ms, `lib/motion.js`, reduced motion respected. No carousels,

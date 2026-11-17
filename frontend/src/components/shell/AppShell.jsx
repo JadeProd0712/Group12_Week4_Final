@@ -188,10 +188,16 @@ function TopBar({ unread, onBell, onLogout, onSearch, user }) {
 function BottomNav({ nav, counts, onAction, onMore, moreOpen }) {
   const [first, second, third] = nav.tabs
   const Action = nav.action.icon
+  const keyboardOpen = useKeyboardOpen()
+  // NOTE: this nav is a direct child of the shell root, never inside an animated/transformed
+  // wrapper (a transform on an ancestor would make `fixed` behave like `absolute`).
   return (
     <nav
       aria-label="Main"
-      className="no-print fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-50 md:hidden"
+      className={cn(
+        'no-print fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-50 transition-[opacity,transform] duration-200 md:hidden',
+        keyboardOpen && 'pointer-events-none translate-y-[140%] opacity-0',
+      )}
     >
       <div className="mx-auto grid h-[68px] max-w-md grid-cols-5 items-center rounded-[26px] border border-line bg-white/95 px-1.5 shadow-lift backdrop-blur-md">
         <TabLink item={first} counts={counts} />
@@ -221,6 +227,19 @@ function BottomNav({ nav, counts, onAction, onMore, moreOpen }) {
       </div>
     </nav>
   )
+}
+
+/** True while the on-screen keyboard is up (phones), so the bottom nav can step aside. */
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const update = () => setOpen(window.innerHeight - vv.height > 150)
+    vv.addEventListener('resize', update)
+    return () => vv.removeEventListener('resize', update)
+  }, [])
+  return open
 }
 
 function TabLink({ item, counts }) {

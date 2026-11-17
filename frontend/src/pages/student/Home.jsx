@@ -40,7 +40,7 @@ export default function StudentHome() {
         <span aria-hidden className="absolute -top-16 -right-16 size-56 rounded-full border border-white/10" />
         <span aria-hidden className="absolute -right-6 -bottom-20 size-44 rounded-full border border-white/10" />
         <p className="relative text-sm font-medium text-white/80">{greeting()},</p>
-        <h1 className="relative mt-0.5 text-2xl font-extrabold sm:text-3xl">{user.first_name || user.full_name}</h1>
+        <h1 className="relative mt-0.5 truncate text-2xl font-extrabold sm:text-3xl">{user.first_name?.trim() || 'Student'}</h1>
         <p className="relative mt-1 text-white/85">
           {user.student_id}{user.program ? ` · ${user.program}` : ''}
         </p>

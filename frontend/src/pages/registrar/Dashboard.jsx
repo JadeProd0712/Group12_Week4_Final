@@ -41,7 +41,8 @@ export default function Dashboard() {
         <span aria-hidden className="absolute -top-16 -right-16 size-56 rounded-full border border-white/10" />
         <span aria-hidden className="absolute -right-6 -bottom-20 size-44 rounded-full border border-white/10" />
         <p className="relative text-sm font-medium text-white/85">{greeting()},</p>
-        <h1 className="relative mt-0.5 text-2xl font-extrabold sm:text-3xl">{user.first_name || user.full_name}</h1>
+        {/* never the raw email: the name, or "Registrar" if the account has no name */}
+        <h1 className="relative mt-0.5 truncate text-2xl font-extrabold sm:text-3xl">{user.first_name?.trim() || 'Registrar'}</h1>
         <p className="relative mt-1 text-white/90">
           {data ? `${data.active_total} open request${data.active_total === 1 ? '' : 's'} · ${data.claimed_this_month} claimed this month` : 'Registrar’s Office'}
         </p>
@@ -58,7 +59,7 @@ export default function Dashboard() {
       {query.isPending ? (
         <>
           <StatsSkeleton count={4} />
-          <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
             <Skeleton className="h-80 w-full rounded-2xl" />
             <Skeleton className="h-80 w-full rounded-2xl" />
           </div>
@@ -74,7 +75,7 @@ export default function Dashboard() {
             <SummaryStat icon={PackageCheck} label="Ready for Claim" hint="Waiting for pickup" value={c.READY_FOR_CLAIM ?? 0} tone="green" to="/registrar/requests?status=READY_FOR_CLAIM" />
           </StatGrid>
 
-          <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
             <SectionCard title="Needs attention" description="Oldest first, so nobody waits too long" icon={ClipboardList}>
               <div className="space-y-6">
                 <AttentionGroup

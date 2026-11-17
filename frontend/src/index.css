@@ -240,3 +240,13 @@ input::-webkit-credentials-auto-fill-button {
   visibility: hidden;
   pointer-events: none;
 }
+
+/* Safety net: the page itself must NEVER scroll sideways (a wide table scrolls inside its own box).
+   `clip` (not `hidden`) so sticky headers and bars keep working. The real fixes are min-w-0 /
+   grid-cols-1 at the source; this only stops one mistake from breaking the whole layout. */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}

@@ -222,7 +222,7 @@ export function HistoryTimeline({ history }) {
 /** Label/value pairs (two columns on wider screens). */
 export function DetailList({ rows }) {
   return (
-    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
       {rows
         .filter((r) => r && r.value !== undefined && r.value !== null && r.value !== '')
         .map((r) => (

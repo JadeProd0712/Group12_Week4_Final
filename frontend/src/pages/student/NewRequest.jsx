@@ -338,7 +338,7 @@ function StepDocument({ options, values, register, setValue, errors }) {
       <SectionCard title="Documents" description="Choose one or more" icon={FileText}>
         <fieldset aria-describedby={errors.documents ? 'documents-error' : undefined}>
           <legend className="sr-only">Documents</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {options.documents.map((d) => (
               <Tile key={d.code} type="checkbox" checked={values.documents.includes(d.code)} onChange={() => toggleDoc(d.code)} title={d.label} />
             ))}
@@ -386,7 +386,7 @@ function StepGraduation({ options, register, errors, subjects }) {
   return (
     <>
       <SectionCard title="Academic details" icon={GraduationCap}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SelectField id="semester" label="Semester" required placeholder="Choose" error={errors.semester?.message}
             options={options.semesters.map((s) => ({ value: s.code, label: s.label }))} {...register('semester')} />
           <TextField id="school_year" label="School year" required placeholder="2026-2027" inputMode="numeric" error={errors.school_year?.message} {...register('school_year')} />
@@ -422,7 +422,7 @@ function StepGraduation({ options, register, errors, subjects }) {
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-[1fr_88px] gap-3 sm:grid-cols-[140px_1fr_88px]">
+                <div className="grid grid-cols-[minmax(0,1fr)_88px] gap-3 sm:grid-cols-[140px_minmax(0,1fr)_88px]">
                   <TextField id={`s-code-${i}`} label="Code" required placeholder="IT 401" error={e.code?.message} {...register(`subjects.${i}.code`)} />
                   <TextField id={`s-title-${i}`} className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto" label="Descriptive title" optional {...register(`subjects.${i}.title`)} />
                   <TextField id={`s-units-${i}`} label="Units" required inputMode="decimal" error={e.units?.message} {...register(`subjects.${i}.units`)} />
