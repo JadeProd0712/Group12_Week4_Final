@@ -43,3 +43,17 @@ class SiteSettings(models.Model):
 
     def __str__(self):
         return "Site settings"
+
+
+class Heartbeat(models.Model):
+    """One row. The keep-alive ping updates it, so the database sees a small WRITE regularly."""
+
+    updated_at = models.DateTimeField(auto_now=True)
+    beats = models.PositiveBigIntegerField(default=0)
+
+    @classmethod
+    def beat(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        obj.beats += 1
+        obj.save(update_fields=["beats", "updated_at"])
+        return obj

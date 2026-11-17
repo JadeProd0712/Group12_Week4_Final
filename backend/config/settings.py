@@ -8,20 +8,34 @@ so this file is safe to commit.
 from datetime import timedelta
 from pathlib import Path
 
+import dj_database_url
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------------------
-# Environment (.env)
+# Environment (.env locally; the host's environment variables in production)
 # ---------------------------------------------------------------------------
 env = environ.Env(DEBUG=(bool, False))
 environ.Env.read_env(BASE_DIR / ".env")
 
+DEBUG = env("DEBUG")  # False unless DEBUG=True is set (so production is safe by default)
+
+# In production these MUST be set, otherwise the app refuses to start with a clear message
+# (much better than starting half-configured).
+REQUIRED_IN_PRODUCTION = ["SECRET_KEY", "DATABASE_URL", "ALLOWED_HOSTS", "CORS_ALLOWED_ORIGINS", "CSRF_TRUSTED_ORIGINS", "FRONTEND_URL"]
+if not DEBUG:
+    missing = [name for name in REQUIRED_IN_PRODUCTION if not env(name, default="")]
+    if missing:
+        raise ImproperlyConfigured(
+            "ClearTrack can't start in production. Set these environment variables: " + ", ".join(missing)
+        )
+
 SECRET_KEY = env("SECRET_KEY")
-DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=["http://localhost:5173"])
 
 # ---------------------------------------------------------------------------
 # Apps
@@ -57,6 +71,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",  # must be as high as possible
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves /static/ (Django admin CSS) in production
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -87,12 +102,19 @@ WSGI_APPLICATION = "config.wsgi.application"
 # ---------------------------------------------------------------------------
 # Database (SQLite for development, PostgreSQL later)
 # ---------------------------------------------------------------------------
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+DATABASE_URL = env("DATABASE_URL", default="")
+if DATABASE_URL:
+    # Production: Postgres (Supabase). Use Supabase's CONNECTION POOLER string (port 6543,
+    # "transaction" mode) — the direct connection is often IPv6-only.
+    DATABASES = {
+        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=60, conn_health_checks=True, ssl_require=True)
     }
-}
+    # The pooler hands each query to any server connection, so:
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True  # no cursors kept open between queries
+    DATABASES["default"].setdefault("OPTIONS", {})["prepare_threshold"] = None  # no prepared statements
+else:
+    # Local development: SQLite file
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 
 # ---------------------------------------------------------------------------
 # Auth
@@ -135,6 +157,30 @@ SIMPLE_JWT = {
 }
 
 # Refresh token lives in an httpOnly cookie (see apps/accounts/auth.py)
+# HTTPS hardening (production only)
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # the host terminates HTTPS for us
+    SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/"]  # the host's internal health check may use plain HTTP
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=60 * 60 * 24 * 30)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False  # the host's shared domain isn't ours to pin
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "same-origin"
+    X_FRAME_OPTIONS = "DENY"
+
+# Keep-alive ping that WRITES (POST /api/health/beat/ with header X-Health-Token).
+HEALTH_BEAT_TOKEN = env("HEALTH_BEAT_TOKEN", default="")
+
+# Server logs go to the console (the host collects them). Never log secrets.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+}
+
 AUTH_COOKIE = {
     "NAME": "cleartrack_refresh",
     "PATH": "/api/auth/",   # only sent to the auth endpoints
@@ -164,8 +210,35 @@ USE_TZ = True
 # Static & media files
 # ---------------------------------------------------------------------------
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic puts files here; WhiteNoise serves them
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Uploaded files. Locally: disk. In production: a PRIVATE S3-compatible bucket (Supabase Storage),
+# because free hosts wipe the disk on every deploy. Files are opened with short-lived signed URLs
+# (avatars) or through a permission-checked view (student uploads).
+STORAGE_BUCKET = env("STORAGE_BUCKET", default="")
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage" if not DEBUG
+                    else "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+if STORAGE_BUCKET:
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": STORAGE_BUCKET,
+            "endpoint_url": env("STORAGE_ENDPOINT"),  # e.g. https://<project>.supabase.co/storage/v1/s3
+            "region_name": env("STORAGE_REGION", default="ap-southeast-1"),
+            "access_key": env("STORAGE_ACCESS_KEY"),
+            "secret_key": env("STORAGE_SECRET_KEY"),
+            "default_acl": None,
+            "querystring_auth": True,     # private bucket: every URL is signed…
+            "querystring_expire": 3600,   # …and expires after 1 hour
+            "file_overwrite": False,
+            "addressing_style": "path",
+        },
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

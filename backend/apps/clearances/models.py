@@ -156,10 +156,18 @@ class DocumentRequirement(models.Model):
 
 
 def private_storage():
-    """Student uploads live OUTSIDE media/ (backend/private_uploads/), so no URL can reach them
-    directly; they are only served through the permission-checked download view."""
+    """
+    Student uploads are PRIVATE: only served through the permission-checked download view.
+      local       → backend/private_uploads/ (outside media/, so no URL reaches them)
+      production  → the private bucket, under "private/" (no public URL; the view streams them)
+    """
     from django.core.files.storage import FileSystemStorage
 
+    if getattr(settings, "STORAGE_BUCKET", ""):
+        from storages.backends.s3 import S3Storage
+
+        options = dict(settings.STORAGES["default"]["OPTIONS"], location="private")
+        return S3Storage(**options)
     return FileSystemStorage(location=settings.BASE_DIR / "private_uploads")
 
 

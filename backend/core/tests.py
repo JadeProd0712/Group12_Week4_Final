@@ -25,3 +25,42 @@ class SiteSettingsTests(TestCase):
         self.assertEqual(self.client.patch("/api/registrar/site-settings/", {"email": "not-an-email"}, format="json").status_code, 400)
         self.assertEqual(self.client.patch("/api/registrar/site-settings/", {"phone": "  "}, format="json").status_code, 400)
         self.assertEqual(SiteSettings.objects.count(), 1)
+
+
+class HealthTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_ok_with_real_query(self):
+        res = self.client.get("/api/health/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["database"], "ok")
+        self.assertEqual(set(res.data), {"status", "database", "time"})  # nothing else leaks
+
+    def test_database_down_returns_503_without_details(self):
+        from unittest.mock import patch
+
+        from django.db import OperationalError
+
+        with patch("core.views.connection.cursor", side_effect=OperationalError("password authentication failed for user x")):
+            res = self.client.get("/api/health/")
+        self.assertEqual(res.status_code, 503)
+        self.assertEqual(res.data, {"status": "error", "database": "down"})
+        self.assertNotIn("password", res.content.decode())
+
+    def test_not_throttled(self):
+        for _ in range(30):
+            self.assertEqual(self.client.get("/api/health/").status_code, 200)
+
+    def test_beat_needs_the_token(self):
+        from .models import Heartbeat
+
+        with self.settings(HEALTH_BEAT_TOKEN="s3cret-token"):
+            self.assertEqual(self.client.post("/api/health/beat/").status_code, 403)
+            self.assertEqual(self.client.post("/api/health/beat/", HTTP_X_HEALTH_TOKEN="wrong").status_code, 403)
+            self.assertFalse(Heartbeat.objects.exists())
+            ok = self.client.post("/api/health/beat/", HTTP_X_HEALTH_TOKEN="s3cret-token")
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(Heartbeat.objects.get().beats, 1)
+        with self.settings(HEALTH_BEAT_TOKEN=""):  # not configured → always closed
+            self.assertEqual(self.client.post("/api/health/beat/", HTTP_X_HEALTH_TOKEN="").status_code, 403)
