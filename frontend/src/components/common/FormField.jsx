@@ -147,7 +147,15 @@ export const CheckboxField = forwardRef(function CheckboxField({ id, label, desc
   )
 })
 
-/** Password input with an accessible show/hide button. */
+/**
+ * THE password input (login, set password, change password). Use this everywhere, never a raw
+ * <input type="password">.
+ *  - The eye button sits INSIDE the field, vertically centered (the wrapper holds the top margin,
+ *    so input and button share the same box), 40px target, right 4px.
+ *  - pr-12 keeps typed text from running under the icon.
+ *  - Edge/IE's own reveal eye is hidden in index.css, so only ours shows.
+ *  - onMouseDown preventDefault: clicking the eye doesn't take focus away from the input.
+ */
 export const PasswordField = forwardRef(function PasswordField(
   { id, label, error, hint, labelAction, required, className, ...inputProps },
   ref,
@@ -156,22 +164,24 @@ export const PasswordField = forwardRef(function PasswordField(
   return (
     <div className={className}>
       <FieldLabel id={id} label={label} action={labelAction} required={required} />
-      <div className="relative">
+      <div className="relative mt-2">
         <input
           ref={ref}
           id={id}
           type={visible ? 'text' : 'password'}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, error, hint)}
-          className={cn(inputClass, 'h-12 pr-12', error ? errorClass : okClass)}
+          className={cn(inputClass, 'mt-0 h-12 pr-12', error ? errorClass : okClass)}
           {...inputProps}
         />
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}
-          className="absolute top-1/2 right-1 mt-1 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-slate hover:bg-surface hover:text-navy"
+          aria-controls={id}
+          className="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-slate transition-[background-color,color,transform] duration-150 hover:bg-surface hover:text-navy focus-visible:ring-2 focus-visible:ring-ocean focus-visible:outline-none active:scale-90 motion-reduce:transition-none"
         >
           {visible ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
         </button>

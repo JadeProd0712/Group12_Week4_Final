@@ -4,7 +4,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, useReducedMotion } from 'motion/react'
 import { z } from 'zod'
-import { AlertCircle, Check, Clock, LockKeyhole, LogIn, RadioTower, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, Clock, LockKeyhole, LogIn, RadioTower, ShieldCheck } from 'lucide-react'
 import { describeLoginError } from '@/api/auth'
 import { Logo } from '@/components/common/Brand'
 import { PasswordField, TextField } from '@/components/common/FormField'
@@ -17,6 +17,7 @@ import { STUDENT_ID_EXAMPLE, normalizeIdentifier } from '@/config/studentId'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { ease, fadeUp, stagger } from '@/lib/motion'
+import { btn } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // Only check that the fields aren't empty. No Student ID format check here:
@@ -86,9 +87,12 @@ export default function Login() {
       <PhotoPanel />
 
       <main className="flex min-h-svh flex-col px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+20px)] sm:px-8 lg:px-14">
-        {/* brand row (phones only — on larger screens the photo panel carries the brand) */}
-        <div className="flex min-h-12 items-center md:hidden">
-          <Logo />
+        {/* brand row: logo on phones (the photo panel carries it on larger screens) + Back to home */}
+        <div className="flex min-h-12 items-center justify-between gap-2">
+          <Logo className="md:invisible" subtitle={false} />
+          <Link to="/" className={cn(btn.ghost, 'h-11 px-3 text-sm')}>
+            <ArrowLeft className="size-4" aria-hidden /> Back to home
+          </Link>
         </div>
 
         <motion.div

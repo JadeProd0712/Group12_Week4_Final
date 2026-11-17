@@ -1,6 +1,6 @@
 # ClearTrack: Project Progress and Plan
 
-_Last updated: 2026-11-17 (fix list + Phase 6 done; next: Phase 7c students/import/activation pages)._
+_Last updated: 2026-11-17 (Welcome + password eye done; next: Document types as data, then 7c)._
 
 To resume: read this file, run `git log --oneline`, then continue from **"Next step"** below.
 
@@ -32,7 +32,8 @@ To resume: read this file, run `git log --oneline`, then continue from **"Next s
 | 7c | Roster / import / activation **pages** | ⏳ Not started |
 | 8 | PWA basics (manifest, icons, offline page) | ⏳ Not started |
 | 9 | End-to-end test of both demo journeys, bug fixes, final report | ⏳ Not started |
-| 10 | **LAST:** Launch screen + Welcome page (spec: cleartrack-welcome-bg.png, placeholder-image rule). Until then `/` → `/login` | ⏳ Deferred |
+| 10 | Launch screen + Welcome page at `/` (art = `frontend/public/images/cleartrack-welcome-bg.png`, currently a PLACEHOLDER) | ✅ Built (not browser-checked) |
+| 5c | PasswordField fix: Edge's own eye hidden (index.css), our eye centered inside the field | ✅ Done |
 
 ---
 
@@ -67,8 +68,11 @@ The registrar pages still show "This page is being built".
 
 ## Next step
 
-1. Check the new registrar pages in the browser (registrar@cleartrack.test).
-2. Phase 7c: Students roster, Import, Import history, then Activate / Forgot password / Set password pages.
+1. Check the new registrar pages + Welcome screen in the browser.
+2. **Document types as data** (DocumentType / DocumentFormField / DocumentRequirement with applies_to, snapshot on submit,
+   merged checklist, registrar CRUD page + step editor with student preview, wizard built from config). Do this BEFORE 7c,
+   because it changes the request model. Open question for the registrar: one request with several documents, or one per document?
+3. Phase 7c: Students roster, Import, Import history, then Activate / Forgot password / Set password pages.
 3. Phase 8 PWA, Phase 9 end-to-end test, Phase 10 Launch + Welcome.
 
 ---

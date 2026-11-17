@@ -1,7 +1,8 @@
 import { lazy } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import AppShell from '@/components/shell/AppShell'
 import Login from '@/pages/public/Login'
+import Welcome from '@/pages/public/Welcome'
 import NotFound from '@/pages/public/NotFound'
 import ComingNext from '@/pages/shared/ComingNext'
 import ProtectedRoute from './ProtectedRoute'
@@ -27,8 +28,8 @@ const comingSoon = <NotFound title="Coming soon" message="This page is being bui
 export default function AppRouter() {
   return (
     <Routes>
-      {/* Welcome screen comes in Phase 2; for now "/" opens the login. */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      {/* Launch screen → Welcome (logged-in users go straight to their area) */}
+      <Route path="/" element={<Welcome />} />
       <Route path="/login" element={<Login />} />
       <Route path="/activate" element={comingSoon} />
       <Route path="/forgot-password" element={comingSoon} />

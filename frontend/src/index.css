@@ -229,3 +229,14 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Browsers' OWN password eye / clear buttons (Edge, IE). We draw our own eye in
+   PasswordField, so hide theirs to avoid two eyes. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+input::-webkit-credentials-auto-fill-button {
+  visibility: hidden;
+  pointer-events: none;
+}
