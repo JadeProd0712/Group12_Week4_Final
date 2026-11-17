@@ -23,3 +23,5 @@ dist/
 .DS_Store
 Thumbs.db
 backend/private_uploads/
+.env.*
+!.env.example

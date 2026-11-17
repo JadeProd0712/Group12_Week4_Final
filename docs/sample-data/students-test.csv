@@ -1,0 +1,21 @@
+﻿student_id,last_name,first_name,email,program,category
+024A-10001,Santos,Maria,maria.santos.test@example.com,BS Information Technology,Graduating
+024A-10002,Reyes,Jose,jose.reyes.test@example.com,BS Business Administration,Transferring
+024A-10003,Dela Cruz,Ana,ana.delacruz.test@example.com,BS Accountancy,Graduating
+024B-10004,Garcia,Paolo,paolo.garcia.test@example.com,BS Computer Science,graduating
+024B-100050,Mendoza,Liza,liza.mendoza.test@example.com,BS Education,TRANSFERRING
+024c-10006,Villanueva,Mark,Mark.Villanueva.Test@Example.com,BS Hospitality Management,Graduating
+024A-10007,Bautista-Ramos,Kristine,kristine.bautista.test@example.com,BS Information Technology,Transferring
+024A-10008,Ñañez,Joaquín,joaquin.nanez.test@example.com,BS Psychology,Graduating
+24A-10009,Torres,Bea,bea.torres.test@example.com,BS Nursing,Graduating
+024A10010,Flores,Carl,carl.flores.test@example.com,BS Nursing,Graduating
+024A-123,Ramos,Dina,dina.ramos.test@example.com,BS Nursing,Graduating
+024A-10012,Aquino,Eli,eli.aquino.test-at-example.com,BS Nursing,Graduating
+024A-10013,Castro,Faye,faye.castro.test@example.com,BS Nursing,Shifting
+,Lopez,Gino,gino.lopez.test@example.com,BS Nursing,Graduating
+024A-10015,,Hana,hana.test@example.com,BS Nursing,Graduating
+024A-10016,Navarro,Ivan,ivan.navarro.test@example.com,,Transferring
+024A-10001,Santos,Maria Clara,maria.clara.test@example.com,BS IT,Graduating
+024A-10018,Domingo,Jen,jose.reyes.test@example.com,BS IT,Graduating
+023A-99999,Dela Cruz,Juan,juan.copy.test@example.com,BS IT,Graduating
+024A-10020,Cruz,Kai,registrar@cleartrack.test,BS IT,Graduating
