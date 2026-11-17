@@ -55,22 +55,36 @@ function Hint({ id, hint, error }) {
   )
 }
 
+/** Optional icon at the start of a field (e.g. an ID card or a lock). Decorative only. */
+function LeadingIcon({ icon: Icon, error }) {
+  if (!Icon) return null
+  return (
+    <Icon
+      aria-hidden
+      className={cn('pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2', error ? 'text-red-700' : 'text-slate')}
+    />
+  )
+}
+
 export const TextField = forwardRef(function TextField(
-  { id, label, error, hint, labelAction, required, optional, className, inputClassName, ...inputProps },
+  { id, label, error, hint, labelAction, required, optional, className, inputClassName, icon, ...inputProps },
   ref,
 ) {
   return (
     <div className={className}>
       <FieldLabel id={id} label={label} action={labelAction} required={required} optional={optional} />
-      <input
-        ref={ref}
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-required={required || undefined}
-        aria-describedby={describedBy(id, error, hint)}
-        className={cn(inputClass, 'h-12', error ? errorClass : okClass, inputClassName)}
-        {...inputProps}
-      />
+      <div className="relative mt-2">
+        <LeadingIcon icon={icon} error={error} />
+        <input
+          ref={ref}
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-required={required || undefined}
+          aria-describedby={describedBy(id, error, hint)}
+          className={cn(inputClass, 'mt-0 h-12', icon && 'pl-12', error ? errorClass : okClass, inputClassName)}
+          {...inputProps}
+        />
+      </div>
       <Hint id={id} hint={hint} error={error} />
       <FieldError id={`${id}-error`} message={error} />
     </div>
@@ -157,7 +171,7 @@ export const CheckboxField = forwardRef(function CheckboxField({ id, label, desc
  *  - onMouseDown preventDefault: clicking the eye doesn't take focus away from the input.
  */
 export const PasswordField = forwardRef(function PasswordField(
-  { id, label, error, hint, labelAction, required, className, ...inputProps },
+  { id, label, error, hint, labelAction, required, className, icon, ...inputProps },
   ref,
 ) {
   const [visible, setVisible] = useState(false)
@@ -165,13 +179,14 @@ export const PasswordField = forwardRef(function PasswordField(
     <div className={className}>
       <FieldLabel id={id} label={label} action={labelAction} required={required} />
       <div className="relative mt-2">
+        <LeadingIcon icon={icon} error={error} />
         <input
           ref={ref}
           id={id}
           type={visible ? 'text' : 'password'}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, error, hint)}
-          className={cn(inputClass, 'mt-0 h-12 pr-12', error ? errorClass : okClass)}
+          className={cn(inputClass, 'mt-0 h-12 pr-12', icon && 'pl-12', error ? errorClass : okClass)}
           {...inputProps}
         />
         <button

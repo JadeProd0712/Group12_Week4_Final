@@ -4,7 +4,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { motion, useReducedMotion } from 'motion/react'
 import { z } from 'zod'
-import { AlertCircle, ArrowLeft, Check, Clock, LockKeyhole, LogIn, RadioTower, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, BadgeCheck, Check, Clock, IdCard, LockKeyhole, LogIn, RadioTower } from 'lucide-react'
 import { describeLoginError } from '@/api/auth'
 import { Logo } from '@/components/common/Brand'
 import { PasswordField, TextField } from '@/components/common/FormField'
@@ -83,13 +83,16 @@ export default function Login() {
   if (status === 'authenticated' && user) return <Navigate to={homeFor(user.role)} replace />
 
   return (
-    <div className="min-h-svh bg-surface md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <div className="min-h-svh overflow-x-clip bg-surface md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      {/* tablet / desktop: photo panel on the left */}
       <PhotoPanel />
 
-      <main className="flex min-h-svh flex-col px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+20px)] sm:px-8 lg:px-14">
-        {/* brand row: logo on phones (the photo panel carries it on larger screens) + Back to home */}
-        <div className="flex min-h-12 items-center justify-between gap-2">
-          <Logo className="md:invisible" subtitle={false} />
+      <main className="flex min-h-svh flex-col pb-[calc(env(safe-area-inset-bottom)+20px)] md:px-8 md:pt-6 lg:px-14">
+        {/* phones: campus photo hero with the welcome text, ending in a white curve */}
+        <MobileHero />
+
+        {/* tablet / desktop: Back to home sits above the card */}
+        <div className="hidden min-h-12 items-center justify-end md:flex">
           <Link to="/" className={cn(btn.ghost, 'h-11 px-3 text-sm')}>
             <ArrowLeft className="size-4" aria-hidden /> Back to home
           </Link>
@@ -99,19 +102,16 @@ export default function Login() {
           initial={reduceMotion ? false : 'hidden'}
           animate="show"
           variants={stagger(0.06)}
-          className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8"
+          className="relative z-10 mx-auto -mt-8 flex w-full max-w-md flex-1 flex-col px-4 md:mt-0 md:justify-center md:px-0 md:py-8"
         >
-          <motion.div variants={fadeUp}>
-            <h1 className="text-3xl font-extrabold tracking-[-0.01em] text-navy sm:text-4xl">Welcome back</h1>
+          {/* the heading lives in the photo hero on phones */}
+          <motion.div variants={fadeUp} className="mb-7 hidden md:block">
+            <h1 className="text-4xl font-extrabold tracking-[-0.01em] text-navy">Welcome back</h1>
             <p className="mt-2 text-slate">Log in to check your document status.</p>
           </motion.div>
 
-          <motion.form
-            variants={fadeUp}
-            onSubmit={handleSubmit(onSubmit)}
-            noValidate
-            className="mt-7 rounded-3xl border border-line bg-white p-5 shadow-soft sm:p-7"
-          >
+          {/* the card overlaps the hero curve on phones (-mt-8) */}
+          <motion.form variants={fadeUp} onSubmit={handleSubmit(onSubmit)} noValidate className="rounded-3xl border border-line bg-white p-5 shadow-lift sm:p-7">
             {/* Credential errors are announced politely to screen readers */}
             <div aria-live="polite">
               {formError && (
@@ -125,6 +125,7 @@ export default function Login() {
             <TextField
               id="identifier"
               label="Student ID or email"
+              icon={IdCard}
               placeholder={`e.g. ${STUDENT_ID_EXAMPLE}`}
               autoComplete="username"
               autoCapitalize="none"
@@ -137,6 +138,7 @@ export default function Login() {
             <PasswordField
               id="password"
               label="Password"
+              icon={LockKeyhole}
               autoComplete="current-password"
               className="mt-5"
               error={errors.password?.message}
@@ -160,20 +162,67 @@ export default function Login() {
             </Link>
           </motion.p>
 
-          <motion.ul variants={fadeUp} className="mt-8 flex items-center justify-center gap-x-4 gap-y-2 text-sm font-medium text-slate" aria-label="About ClearTrack">
+          <motion.ul variants={fadeUp} className="mt-7 flex items-center justify-center gap-x-4 gap-y-2 text-sm font-medium text-slate" aria-label="About ClearTrack">
             <Trust icon={LockKeyhole} label="Secure" />
             <span aria-hidden className="h-4 w-px bg-line" />
             <Trust icon={RadioTower} label="Real-time" />
             <span aria-hidden className="h-4 w-px bg-line" />
-            <Trust icon={ShieldCheck} label="Official" />
+            <Trust icon={BadgeCheck} label="Official" />
           </motion.ul>
-        </motion.div>
 
-        <p className="text-center text-xs text-slate">
-          {site.school} · {site.office}
-        </p>
+          <p className="mt-auto pt-8 text-center text-xs text-slate">
+            {site.school} · {site.office}
+          </p>
+        </motion.div>
       </main>
     </div>
+  )
+}
+
+/**
+ * Phones only: the top ~40% is the campus photo under a navy→ocean overlay, with the logo,
+ * Back to home and the welcome text in white, ending in a smooth curve into the page.
+ * The curve is an SVG drawn in code (not part of the image), filled with the page color.
+ */
+function MobileHero() {
+  const reduceMotion = useReducedMotion()
+  return (
+    <header className="relative isolate h-[40svh] min-h-[300px] overflow-hidden text-white md:hidden">
+      <motion.img
+        src="/images/login-bg.jpg"
+        alt=""
+        aria-hidden
+        fetchPriority="high"
+        className="absolute inset-0 -z-20 size-full object-cover object-center"
+        initial={reduceMotion ? false : { opacity: 0, scale: 1.04 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.5, ease }}
+      />
+      {/* overlay: dark enough that white text passes 4.5:1 contrast on any photo */}
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-navy/90 via-navy/80 to-ocean/85" />
+
+      <div className="flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
+        <Logo tone="light" />
+        <Link to="/" className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none">
+          <ArrowLeft className="size-4" aria-hidden /> Back to home
+        </Link>
+      </div>
+
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, delay: 0.1, ease }}
+        className="absolute inset-x-0 bottom-14 px-5"
+      >
+        <h1 className="text-[2rem] leading-tight font-extrabold tracking-[-0.01em]">Welcome back</h1>
+        <p className="mt-1 text-base text-white/90">Log in to check your document status.</p>
+      </motion.div>
+
+      {/* smooth curve into the page background */}
+      <svg aria-hidden viewBox="0 0 390 48" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-12 w-full">
+        <path d="M0 48 V24 C 90 52, 210 -4, 390 22 V48 Z" fill="var(--color-surface)" />
+      </svg>
+    </header>
   )
 }
 
@@ -237,7 +286,7 @@ function StepsPreview() {
       variants={stagger(0.08, 0.2)}
       initial="hidden"
       animate="show"
-      className="mt-10 hidden rounded-3xl border border-white/15 bg-white/10 p-5 backdrop-blur-md lg:block"
+      className="mt-10 hidden rounded-3xl border border-white/15 bg-white/10 p-5 backdrop-blur-md md:block"
     >
       {TRACK.map((code, i) => {
         const meta = STATUS[code]
