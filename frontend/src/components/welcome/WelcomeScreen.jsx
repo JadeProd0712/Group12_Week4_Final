@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { CheckCircle2, Clock, FileCheck, FilePlus2, GraduationCap, LifeBuoy, LogIn, Mail, MapPin, PackageCheck, Phone, Search, ShieldCheck } from 'lucide-react'
 import { Dialog, Sheet } from '@/components/common/Overlay'
 import { site as brand } from '@/config/site'
+import VersionStamp from '@/components/common/VersionStamp'
 import { useSite } from '@/hooks/useSite'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { fadeUp, stagger } from '@/lib/motion'
@@ -74,6 +75,7 @@ function PhoneWelcome({ onHelp }) {
         className="relative mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center px-6 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)] text-center"
       >
         <WelcomeContent onHelp={onHelp} />
+        <VersionStamp className="mt-4" />
       </motion.main>
     </div>
   )
@@ -151,7 +153,12 @@ function PanelBranding() {
 }
 
 function SchoolLine() {
-  return <p className="mt-6 text-xs text-slate">Dalubhasaan ng Lungsod ng Lucena · Registrar’s Office</p>
+  return (
+    <>
+      <p className="mt-6 text-xs text-slate">Dalubhasaan ng Lungsod ng Lucena · Registrar’s Office</p>
+      <VersionStamp className="mt-1" />
+    </>
+  )
 }
 
 const STEPS = [

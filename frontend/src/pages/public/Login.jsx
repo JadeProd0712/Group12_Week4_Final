@@ -6,7 +6,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import { z } from 'zod'
 import { AlertCircle, ArrowLeft, BadgeCheck, Check, Clock, FileCheck, IdCard, LockKeyhole, LogIn, RadioTower } from 'lucide-react'
 import { describeLoginError } from '@/api/auth'
-import { Logo } from '@/components/common/Brand'
+import { Logo, LogoMark } from '@/components/common/Brand'
+import VersionStamp from '@/components/common/VersionStamp'
 import { PasswordField, TextField } from '@/components/common/FormField'
 import FullPageLoader from '@/components/common/FullPageLoader'
 import LoadingButton from '@/components/common/LoadingButton'
@@ -172,6 +173,7 @@ export default function Login() {
           <p className="mt-auto pt-8 text-center text-xs text-slate">
             {site.school} · {site.office}
           </p>
+          <VersionStamp className="mt-1 text-center" />
         </motion.div>
       </main>
     </div>
@@ -201,10 +203,19 @@ function MobileHero() {
       <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-navy/65 via-navy/30 to-ocean/20" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-navy/35 via-navy/10 to-transparent" />
 
+      {/* compact brand row: never wraps on 360–412px phones */}
       <div className="flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
-        <Logo tone="light" />
-        <Link to="/" className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none">
-          <ArrowLeft className="size-4" aria-hidden /> Back to home
+        <span className="flex min-w-0 items-center gap-2.5">
+          <LogoMark tone="light" className="size-9" />
+          <span className="min-w-0 leading-tight whitespace-nowrap">
+            <span className="block text-base font-extrabold text-white">{site.name}</span>
+            <span className="block truncate text-[11px] font-medium text-white/85">{site.tagline}</span>
+          </span>
+        </span>
+        <Link to="/" className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none">
+          <ArrowLeft className="size-4" aria-hidden />
+          <span className="max-[380px]:hidden">Back to home</span>
+          <span className="min-[381px]:hidden">Home</span>
         </Link>
       </div>
 
