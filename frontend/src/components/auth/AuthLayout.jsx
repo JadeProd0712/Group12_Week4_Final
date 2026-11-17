@@ -20,7 +20,7 @@ export default function AuthLayout({ title, panelTitle, panelText, back = { to: 
   return (
     <div className="min-h-svh bg-surface md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <aside className="relative hidden overflow-hidden bg-navy text-white md:flex md:flex-col md:p-10 lg:p-12">
-        <img src="/images/login-bg.png" alt="" aria-hidden className="absolute inset-0 size-full object-cover" />
+        <img src="/images/login-bg.webp" alt="" aria-hidden className="absolute inset-0 size-full object-cover" />
         <div aria-hidden className="absolute inset-0 bg-linear-to-br from-navy/95 via-navy/88 to-ocean/80" />
         <div className="relative">
           <Logo tone="light" />

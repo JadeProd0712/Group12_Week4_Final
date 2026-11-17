@@ -188,7 +188,7 @@ function MobileHero() {
   return (
     <header className="relative isolate h-[40svh] max-h-[400px] min-h-[280px] overflow-hidden text-white md:hidden">
       <motion.img
-        src="/images/login-bg.png"
+        src="/images/login-bg.webp"
         alt=""
         aria-hidden
         fetchPriority="high"
@@ -272,7 +272,7 @@ function Trust({ icon: Icon, label }) {
 
 /**
  * Left panel (tablet + desktop): campus photo under a navy→ocean overlay.
- * Photo file: frontend/public/images/login-bg.png (replace the placeholder with the real campus photo).
+ * Photo file: frontend/public/images/login-bg.webp (replace the placeholder with the real campus photo).
  * The steps are an illustration of the REAL request statuses (no offices).
  */
 function PhotoPanel() {
@@ -280,7 +280,7 @@ function PhotoPanel() {
   return (
     <aside className="relative hidden overflow-hidden bg-navy text-white md:flex md:flex-col md:p-10 lg:p-12">
       <motion.img
-        src="/images/login-bg.png"
+        src="/images/login-bg.webp"
         alt=""
         aria-hidden
         className="absolute inset-0 size-full object-cover object-center"
