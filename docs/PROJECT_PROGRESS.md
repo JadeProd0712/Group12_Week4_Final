@@ -105,6 +105,12 @@ safety net on html/body/#root, dev-only `[overflow]` console warnings (`lib/devO
 - Brevo connected (`BREVO_HTTP_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` in backend/.env, v3 key). Test + activation/reset/password-changed emails accepted by Brevo. Email failures never reveal whether an ID exists.
 - Office details (phone, email, address, hours, default claim instructions) stored in the DB (`core.SiteSettings`), edited in registrar Settings, read by students via `useSite()`.
 
+## Done 2026-11-17 (deploy round)
+- `DATABASE_TYPE=sqlite|postgres` switch in backend/.env (production always postgres; demo commands refuse on the live DB).
+- Registrar "New password": temporary password shown once; student forced to `/change-password` (server-enforced gate).
+- Welcome: tablet card layout (640–1023), gold underline rebuilt as a centered block (no absolute positioning).
+- NOTE: `cleartrack.onrender.com` belongs to SOMEONE ELSE (a different Django app). Our static site got another address; use the one shown on the Render service page.
+
 ## Next step
 
 1. Browser check of everything at 360 / 768 / 1280 (Claude's browser extension was not connected).

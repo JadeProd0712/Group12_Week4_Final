@@ -29,9 +29,9 @@ export const WELCOME_DESKTOP_BG = '/images/cleartrack-welcome-desktop.webp' // t
 export default function WelcomeScreen() {
   const [helpOpen, setHelpOpen] = useState(false)
   return (
-    <div className="min-h-dvh overflow-x-hidden bg-ocean-tint">
-      {/* phones (full screen) and tablets (a 560px column with a soft shadow) */}
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-white md:max-w-[560px] md:shadow-lift lg:hidden">
+    <div className="min-h-dvh overflow-x-hidden bg-linear-to-b from-ocean-tint to-surface sm:py-8">
+      {/* phones: full screen · tablets (640–1023px): a wide rounded card (max 680px) on a soft background */}
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-white sm:min-h-[calc(100dvh-4rem)] sm:max-w-[680px] sm:rounded-[32px] sm:shadow-lift lg:hidden">
         <WelcomeBackground />
 
         <WelcomeBranding />
@@ -39,13 +39,13 @@ export default function WelcomeScreen() {
         {/* Spacer: keeps the white content BELOW the wave + illustration.
             The art's wave sits ~40% down; whichever is bigger wins:
             43% of the screen height, or 76% of the column width (wide, short screens). */}
-        <div aria-hidden className="shrink-0" style={{ height: 'max(43dvh, calc(min(100vw, 560px) * 0.78))' }} />
+        <div aria-hidden className="shrink-0" style={{ height: 'max(43dvh, calc(min(100vw, 680px) * 0.78))' }} />
 
         <motion.main
           variants={stagger(0.07, 0.1)}
           initial="hidden"
           animate="show"
-          className="relative flex flex-1 flex-col items-center px-6 pb-[calc(env(safe-area-inset-bottom)+24px)] text-center"
+          className="relative mx-auto flex w-full max-w-[460px] flex-1 flex-col items-center px-6 pb-[calc(env(safe-area-inset-bottom)+24px)] text-center sm:pb-10"
         >
           <WelcomeHeading />
           <WelcomeLoginButton />
@@ -169,7 +169,7 @@ export function WelcomeBranding() {
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-5 pt-[calc(env(safe-area-inset-top)+16px)]"
+      className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-5 pt-[calc(env(safe-area-inset-top)+16px)] sm:px-8 sm:pt-7"
     >
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-navy/40 ring-2 ring-gold backdrop-blur-sm" aria-hidden>
         <GraduationCap className="size-6 text-white" />
@@ -186,12 +186,11 @@ export function WelcomeHeading() {
   return (
     <motion.div variants={fadeUp}>
       <p className="text-lg font-semibold text-slate">Welcome to</p>
-      <h1 className="relative mt-1 inline-block text-[2.6rem] leading-none font-extrabold tracking-[-0.02em] text-navy">
-        {brand.name}
-        {/* gold underline accent */}
-        <span aria-hidden className="absolute -bottom-2.5 left-1/2 h-1.5 w-16 -translate-x-1/2 rounded-full bg-gold" />
-      </h1>
-      <p className="mx-auto mt-6 max-w-xs text-base text-ink">A Smarter Way to Complete Your Student Documents</p>
+      <h1 className="mt-1 text-[2.6rem] leading-none font-extrabold tracking-[-0.02em] text-navy sm:text-5xl">{brand.name}</h1>
+      {/* gold underline accent: a normal block centered with mx-auto (no absolute positioning, so it
+          can never drift sideways or stretch past the edge) */}
+      <span aria-hidden className="mx-auto mt-3 block h-1.5 w-16 rounded-full bg-gold" />
+      <p className="mx-auto mt-5 max-w-xs text-base text-ink sm:max-w-sm sm:text-lg">A Smarter Way to Complete Your Student Documents</p>
     </motion.div>
   )
 }
