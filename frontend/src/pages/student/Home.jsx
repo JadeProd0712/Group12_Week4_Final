@@ -109,7 +109,7 @@ function CurrentRequest({ request: r }) {
     <>
       <motion.section variants={fadeUp} initial="hidden" animate="show" className={cn(card, 'p-4 sm:p-5')}>
         <div className="flex items-start gap-3">
-          <RequestTypeIcon type={r.request_type} />
+          <RequestTypeIcon icon={r.icon} />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold tracking-[0.14em] text-ocean uppercase">Current request</p>
             <h2 className="truncate text-lg font-bold text-navy">{r.request_type_label}</h2>

@@ -1,114 +1,82 @@
 import { useMemo, useState } from 'react'
-import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { z } from 'zod'
-import { ArrowLeft, ArrowRight, BookOpen, Check, ClipboardCheck, FileText, GraduationCap, Info, Plus, Send, Trash2 } from 'lucide-react'
-import { createRequest } from '@/api/clearance'
-import { SegmentedControl, Tile } from '@/components/common/Controls'
-import { CheckboxField, FieldError, SelectField, TextArea, TextField } from '@/components/common/FormField'
+import { ArrowLeft, ArrowRight, Check, ClipboardCheck, Info, Minus, Plus, Send } from 'lucide-react'
+import { createRequest, fetchStudentDocumentTypes } from '@/api/clearance'
+import { SearchBar, SegmentedControl } from '@/components/common/Controls'
+import { FieldError, SelectField, TextArea } from '@/components/common/FormField'
 import LoadingButton from '@/components/common/LoadingButton'
 import { Page, PageHeader, SectionCard } from '@/components/common/Page'
 import Skeleton from '@/components/common/Skeleton'
 import { EmptyState, ErrorState } from '@/components/common/States'
+import DynamicForm, { answersForSubmit, validateAnswers } from '@/components/documents/DynamicForm'
 import { Checklist, DetailList } from '@/components/requests/RequestParts'
-import { useOptions } from '@/hooks/useData'
+import DocIcon from '@/components/common/DocIcon'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
-import { applyFieldErrors, describeError, firstFieldError } from '@/lib/errors'
+import { describeError } from '@/lib/errors'
+import { formatMoney } from '@/lib/format'
 import { ease } from '@/lib/motion'
 import { btn, card } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
-const STEPS = ['Type', 'Details', 'Checklist', 'Review']
+/*
+ * New request wizard, built ENTIRELY from the Document types the registrar set up:
+ *   1. Documents  — Graduating/Transferring + pick one or more documents (copy type, copies)
+ *   2. Details    — the questions of the chosen documents (same question on 2 documents = asked once)
+ *   3. Checklist  — merged signatures/documents to prepare (one Program Head signature covers all)
+ *   4. Review     — check everything, submit
+ * The server snapshots the forms on submit and checks every answer again.
+ */
 
-const currentSchoolYear = () => {
-  const now = new Date()
-  const start = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1 // school year starts ~August
-  return `${start}-${start + 1}`
+const STEPS = ['Documents', 'Details', 'Checklist', 'Review']
+
+/** Same merge rules as the server (backend/apps/clearances/documents.py). */
+function mergeFields(docs) {
+  const seen = new Map()
+  for (const d of docs) {
+    for (const f of d.form_fields) {
+      if (seen.has(f.key)) seen.get(f.key).required ||= f.required
+      else seen.set(f.key, { ...f })
+    }
+  }
+  return [...seen.values()]
 }
-
-// One schema; rules depend on the request type (checked with superRefine).
-const schema = z
-  .object({
-    category: z.enum(['GRADUATING', 'TRANSFERRING'], { message: 'Choose Graduating or Transferring.' }),
-    request_type: z.string().min(1, 'Choose what you want to request.'),
-    documents: z.array(z.string()),
-    copy_type: z.string(),
-    purpose: z.string(),
-    purpose_other: z.string().max(160),
-    receiving_school: z.string().max(200),
-    first_time_job_seeker: z.boolean(),
-    student_note: z.string().max(1000),
-    semester: z.string(),
-    school_year: z.string(),
-    date_of_admission: z.string(),
-    thesis_title: z.string().max(255),
-    with_honors: z.boolean(),
-    contact_number: z.string(),
-    address: z.string().max(255),
-    subjects: z.array(z.object({ code: z.string(), title: z.string(), units: z.string(), instructor: z.string() })),
-  })
-  .superRefine((v, ctx) => {
-    const need = (path, message) => ctx.addIssue({ code: 'custom', path: [path], message })
-    if (v.request_type === 'DOCUMENT_REQUEST') {
-      if (!v.documents.length) need('documents', 'Choose at least one document.')
-      if (!v.copy_type) need('copy_type', 'Choose Original or Authenticated copy.')
-      if (!v.purpose) need('purpose', 'Choose the purpose of your request.')
-      if (['TRANSFER', 'FURTHER_STUDIES'].includes(v.purpose) && !v.receiving_school.trim()) need('receiving_school', 'Enter the name of the receiving school.')
-      if (v.purpose === 'OTHERS' && !v.purpose_other.trim()) need('purpose_other', 'Tell us the purpose.')
+function mergeRequirements(docs) {
+  const seen = new Map()
+  for (const d of docs) {
+    for (const r of d.requirements) {
+      const key = `${r.label.trim().toLowerCase()}|${r.item_type}`
+      if (seen.has(key)) seen.get(key).required ||= r.required
+      else seen.set(key, { ...r, id: key })
     }
-    if (v.request_type === 'GRADUATION_APPLICATION') {
-      if (!v.semester) need('semester', 'Choose the semester.')
-      const sy = /^(\d{4})-(\d{4})$/.exec(v.school_year.trim())
-      if (!sy || Number(sy[2]) !== Number(sy[1]) + 1) need('school_year', 'Use the format 2026-2027.')
-      if (!/^\d{4}-\d{2}$/.test(v.date_of_admission)) need('date_of_admission', 'Choose the month you were admitted.')
-      const digits = v.contact_number.replace(/\D/g, '')
-      if (digits.length < 7 || digits.length > 13) need('contact_number', 'Enter a valid number, e.g. 0917 123 4567.')
-      if (!v.address.trim()) need('address', 'Enter your complete address.')
-      if (!v.subjects.length) need('subjects', 'Add at least one subject.')
-      v.subjects.forEach((s, i) => {
-        if (!s.code.trim()) ctx.addIssue({ code: 'custom', path: ['subjects', i, 'code'], message: 'Required' })
-        if (!s.instructor.trim()) ctx.addIssue({ code: 'custom', path: ['subjects', i, 'instructor'], message: 'Required' })
-        const units = Number(s.units)
-        if (!s.units || Number.isNaN(units) || units < 0 || units > 12) ctx.addIssue({ code: 'custom', path: ['subjects', i, 'units'], message: '0–12' })
-      })
-    }
-  })
-
-const DOC_FIELDS = ['documents', 'copy_type', 'purpose', 'purpose_other', 'receiving_school']
-const GRAD_FIELDS = ['semester', 'school_year', 'date_of_admission', 'contact_number', 'address', 'subjects']
+  }
+  return [...seen.values()]
+}
 
 export default function NewRequest() {
   const { user } = useAuth()
-  const options = useOptions()
-  const [step, setStep] = useState(0)
-  const [direction, setDirection] = useState(1)
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
+  const [step, setStep] = useState(0)
+  const [direction, setDirection] = useState(1)
+  const [category, setCategory] = useState(user.category === 'TRANSFERRING' ? 'TRANSFERRING' : 'GRADUATING')
+  const [chosen, setChosen] = useState({}) // { [docId]: { copy_option, copies } }
+  const [answers, setAnswers] = useState({})
+  const [note, setNote] = useState('')
+  const [errors, setErrors] = useState({})
+  const [pickError, setPickError] = useState(null)
+  const [search, setSearch] = useState('')
 
-  const form = useForm({
-    resolver: zodResolver(schema),
-    mode: 'onTouched',
-    defaultValues: {
-      category: user.category === 'TRANSFERRING' ? 'TRANSFERRING' : 'GRADUATING', request_type: '', documents: [], copy_type: 'ORIGINAL', purpose: '', purpose_other: '', receiving_school: '',
-      first_time_job_seeker: false, student_note: '', semester: '', school_year: currentSchoolYear(), date_of_admission: '',
-      thesis_title: '', with_honors: false, contact_number: '', address: '',
-      subjects: [{ code: '', title: '', units: '3', instructor: '' }],
-    },
-  })
-  const { register, control, setValue, trigger, formState, setError, getValues } = form
-  const values = useWatch({ control })
-  const subjects = useFieldArray({ control, name: 'subjects' })
-
-  const templates = useMemo(
-    () => (options.data?.templates ?? []).filter((t) => t.category === values.category),
-    [options.data, values.category],
-  )
-  const template = templates.find((t) => t.request_type === values.request_type)
+  const types = useQuery({ queryKey: ['student-document-types', category], queryFn: () => fetchStudentDocumentTypes(category), staleTime: 60_000 })
+  const all = useMemo(() => types.data?.results ?? [], [types.data])
+  const selected = all.filter((d) => chosen[d.id])
+  const fields = useMemo(() => mergeFields(selected), [selected])
+  const requirements = useMemo(() => mergeRequirements(selected), [selected])
+  const fee = selected.reduce((sum, d) => sum + (d.fee_amount ? Number(d.fee_amount) * (chosen[d.id]?.copies ?? 1) : 0), 0)
+  const shown = all.filter((d) => !search || d.name.toLowerCase().includes(search.toLowerCase()))
 
   const submit = useMutation({
     mutationFn: createRequest,
@@ -120,17 +88,14 @@ export default function NewRequest() {
       navigate(`/student/requests/${data.id}`, { replace: true })
     },
     onError: (error) => {
-      const fields = [...DOC_FIELDS, 'request_type']
-      const applied = applyFieldErrors(error, setError, fields)
-      const detail = error?.response?.data?.details
-      if (detail) {
-        for (const name of GRAD_FIELDS) {
-          const msg = Array.isArray(detail[name]) ? detail[name][0] : null
-          if (typeof msg === 'string') setError(name, { type: 'server', message: msg })
-        }
+      const serverAnswers = error?.response?.data?.answers
+      if (serverAnswers && typeof serverAnswers === 'object' && !Array.isArray(serverAnswers)) {
+        setErrors(serverAnswers)
+        go(1)
+      } else if (error?.response?.data?.documents) {
+        go(0)
       }
-      if (applied || detail) go(1)
-      toast.error({ key: 'new-request', title: 'Couldn’t submit', message: describeError(error, firstFieldError(error?.response?.data) ?? undefined) })
+      toast.error({ key: 'new-request', title: 'Couldn’t submit', message: describeError(error) })
     },
   })
 
@@ -140,122 +105,263 @@ export default function NewRequest() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const next = async () => {
-    if (step === 0) {
-      if (!(await trigger(['category', 'request_type'], { shouldFocus: true }))) return
+  const changeCategory = (c) => {
+    setCategory(c)
+    setChosen({}) // documents differ per category
+    setAnswers({})
+    setErrors({})
+  }
+
+  const toggle = (d) => {
+    setPickError(null)
+    setChosen((prev) => {
+      const next = { ...prev }
+      if (next[d.id]) delete next[d.id]
+      else next[d.id] = { copy_option: d.copy_options[0] ?? '', copies: 1 }
+      return next
+    })
+  }
+
+  const next = () => {
+    if (step === 0 && !selected.length) {
+      setPickError('Choose at least one document.')
+      return
     }
     if (step === 1) {
-      const fields = values.request_type === 'DOCUMENT_REQUEST' ? DOC_FIELDS : GRAD_FIELDS
-      if (!(await trigger(fields, { shouldFocus: true }))) return
+      const found = validateAnswers(fields, answers)
+      setErrors(found)
+      if (Object.keys(found).length) {
+        document.getElementById(`q-${Object.keys(found)[0]}`)?.focus()
+        return
+      }
     }
     go(step + 1)
   }
 
   const onSubmit = () => {
     if (submit.isPending) return // double-tap guard (the button is disabled too)
-    const v = getValues()
-    const body =
-      v.request_type === 'DOCUMENT_REQUEST'
-        ? {
-            category: v.category, request_type: v.request_type, documents: v.documents, copy_type: v.copy_type, purpose: v.purpose,
-            purpose_other: v.purpose === 'OTHERS' ? v.purpose_other : '',
-            receiving_school: ['TRANSFER', 'FURTHER_STUDIES'].includes(v.purpose) ? v.receiving_school : '',
-            first_time_job_seeker: v.first_time_job_seeker, student_note: v.student_note,
-          }
-        : {
-            category: v.category, request_type: v.request_type, student_note: v.student_note,
-            details: {
-              semester: v.semester, school_year: v.school_year.trim(), date_of_admission: v.date_of_admission,
-              thesis_title: v.thesis_title, with_honors: v.with_honors, contact_number: v.contact_number, address: v.address,
-              subjects: v.subjects.map((s) => ({ ...s, units: Number(s.units) })),
-            },
-          }
-    submit.mutate(body)
-  }
-
-  if (options.isPending) {
-    return (
-      <Page width="form">
-        <Skeleton className="h-9 w-60" />
-        <Skeleton className="h-14 w-full rounded-full" />
-        <Skeleton className="h-40 w-full rounded-2xl" />
-      </Page>
-    )
-  }
-  if (options.isError) {
-    return (
-      <Page width="form">
-        <ErrorState title="Couldn’t load the request form" onRetry={() => options.refetch()} />
-      </Page>
-    )
+    submit.mutate({
+      category,
+      documents: selected.map((d) => ({ document_type: d.id, copy_option: chosen[d.id].copy_option, copies: chosen[d.id].copies })),
+      answers: answersForSubmit(fields, answers),
+      student_note: note,
+    })
   }
 
   return (
     <Page width="form">
-      <PageHeader back="/student" eyebrow="New request" title="What do you" highlight="need?" description="Pick what you need. We’ll show the exact signatures and documents to prepare." />
+      <PageHeader back="/student" eyebrow="New request" title="What do you" highlight="need?" description="Pick your documents. We’ll show the exact signatures and requirements to prepare." />
 
       <StepIndicator step={step} />
 
-      <form onSubmit={(e) => e.preventDefault()} noValidate>
-        <AnimatePresence mode="wait" custom={direction} initial={false}>
-          <motion.div
-            key={step}
-            custom={direction}
-            initial={{ opacity: 0, x: direction * 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: direction * -24 }}
-            transition={{ duration: 0.22, ease }}
-            className="space-y-5"
-          >
-            {step === 0 && (
-              <StepType
-                templates={templates}
-                category={values.category}
-                onCategory={(c) => {
-                  setValue('category', c, { shouldValidate: true })
-                  // the checklist depends on the category, so a type picked for the other one is cleared
-                  const stillThere = (options.data?.templates ?? []).some((t) => t.category === c && t.request_type === values.request_type)
-                  if (!stillThere) setValue('request_type', '')
-                }}
-                value={values.request_type}
-                error={formState.errors.request_type?.message}
-                onChange={(v) => setValue('request_type', v, { shouldValidate: true })}
-              />
-            )}
-            {step === 1 && values.request_type === 'DOCUMENT_REQUEST' && (
-              <StepDocument options={options.data} values={values} register={register} setValue={setValue} errors={formState.errors} />
-            )}
-            {step === 1 && values.request_type === 'GRADUATION_APPLICATION' && (
-              <StepGraduation options={options.data} register={register} errors={formState.errors} subjects={subjects} />
-            )}
-            {step === 2 && template && <StepChecklist template={template} />}
-            {step === 3 && <StepReview values={values} options={options.data} template={template} user={user} onEdit={go} />}
-          </motion.div>
-        </AnimatePresence>
+      <AnimatePresence mode="wait" custom={direction} initial={false}>
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, x: direction * 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: direction * -24 }}
+          transition={{ duration: 0.22, ease }}
+          className="space-y-5"
+        >
+          {step === 0 && (
+            <>
+              <div>
+                <p className="mb-2 text-lg font-bold text-navy">This request is for</p>
+                <SegmentedControl
+                  label="This request is for"
+                  layoutId="req-category"
+                  value={category}
+                  onChange={changeCategory}
+                  options={[
+                    { value: 'GRADUATING', label: 'Graduating' },
+                    { value: 'TRANSFERRING', label: 'Transferring' },
+                  ]}
+                />
+                <p className="mt-2 text-sm text-slate">{category === 'GRADUATING' ? 'You are finishing your program at this school.' : 'You are moving to another school.'}</p>
+              </div>
 
-        {/* Sticky action bar (above the bottom nav on phones) */}
-        <div className={cn(card, 'sticky bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 mt-6 flex gap-2 p-3 md:bottom-4')}>
-          {step > 0 ? (
-            <button type="button" className={cn(btn.outline, 'flex-1 sm:flex-none')} onClick={() => go(step - 1)} disabled={submit.isPending}>
-              <ArrowLeft className="size-4" aria-hidden /> Back
-            </button>
-          ) : (
-            <Link to="/student" className={cn(btn.ghost, 'flex-1 sm:flex-none')}>
-              Cancel
-            </Link>
+              <div className="flex items-end justify-between gap-3">
+                <p className="text-lg font-bold text-navy">Choose your documents</p>
+                {selected.length > 0 && <span className="rounded-full bg-navy px-3 py-1 text-sm font-bold text-white">{selected.length} selected</span>}
+              </div>
+              {all.length > 6 && <SearchBar value={search} onChange={setSearch} placeholder="Search documents, e.g. Transcript" />}
+
+              {types.isPending ? (
+                <div className="space-y-3">
+                  {[0, 1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-20 w-full rounded-2xl" />
+                  ))}
+                </div>
+              ) : types.isError ? (
+                <ErrorState title="Couldn’t load the documents" onRetry={() => types.refetch()} />
+              ) : all.length === 0 ? (
+                <EmptyState icon={Info} title="No documents available" message="The Registrar’s Office hasn’t set up documents for this category yet. Please contact them." />
+              ) : shown.length === 0 ? (
+                <EmptyState compact icon={Info} title="No matching documents" message="Try another word." />
+              ) : (
+                <ul className="space-y-3" aria-label="Documents">
+                  {shown.map((d) => (
+                    <DocumentTile key={d.id} doc={d} choice={chosen[d.id]} onToggle={() => toggle(d)} onChoice={(patch) => setChosen((p) => ({ ...p, [d.id]: { ...p[d.id], ...patch } }))} />
+                  ))}
+                </ul>
+              )}
+              <div aria-live="polite">
+                <FieldError id="pick-error" message={pickError} />
+              </div>
+            </>
           )}
-          {step < STEPS.length - 1 ? (
-            <button type="button" className={cn(btn.gold, 'flex-1 sm:ml-auto sm:flex-none')} onClick={next} disabled={!templates.length}>
-              Continue <ArrowRight className="size-4" aria-hidden />
-            </button>
-          ) : (
-            <LoadingButton className="flex-1 sm:ml-auto sm:flex-none" icon={Send} loading={submit.isPending} loadingText="Submitting…" onClick={onSubmit}>
-              Submit request
-            </LoadingButton>
+
+          {step === 1 && (
+            <SectionCard title="A few details" description={selected.map((d) => d.name).join(' · ')} icon={Info}>
+              <DynamicForm
+                fields={fields}
+                values={answers}
+                errors={errors}
+                onChange={(key, value) => {
+                  setAnswers((a) => ({ ...a, [key]: value }))
+                  if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }))
+                }}
+              />
+              <TextArea id="student-note" className="mt-5" label="Note to the Registrar" optional maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} hint="Anything they should know." />
+            </SectionCard>
+          )}
+
+          {step === 2 && (
+            <SectionCard title="What to prepare" description="Get these on paper, then bring them to the Registrar’s Office." icon={ClipboardCheck}>
+              {requirements.length ? (
+                <Checklist items={requirements.map((r) => ({ ...r, is_complete: false }))} preview />
+              ) : (
+                <p className="text-sm text-slate">Nothing extra to prepare for these documents.</p>
+              )}
+              {selected.length > 1 && (
+                <p className="mt-4 flex gap-2 rounded-xl bg-ocean-tint p-3 text-sm text-navy">
+                  <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  You chose {selected.length} documents. Signatures they share are listed once, so one signature covers all of them.
+                </p>
+              )}
+            </SectionCard>
+          )}
+
+          {step === 3 && (
+            <>
+              <SectionCard
+                title="Check your request"
+                description={`${user.full_name} · ${user.student_id} · ${category === 'TRANSFERRING' ? 'Transferring' : 'Graduating'}`}
+                icon={Check}
+                action={
+                  <button type="button" onClick={() => go(1)} className="h-10 rounded-full px-3 text-sm font-semibold text-ocean hover:bg-accent">
+                    Edit
+                  </button>
+                }
+              >
+                <DetailList
+                  rows={[
+                    {
+                      label: 'Documents',
+                      wide: true,
+                      value: (
+                        <ul className="space-y-1">
+                          {selected.map((d) => (
+                            <li key={d.id}>
+                              <strong className="text-navy">{d.name}</strong>
+                              {[chosen[d.id].copy_option, chosen[d.id].copies > 1 ? `${chosen[d.id].copies} copies` : null].filter(Boolean).map((t) => ` · ${t}`)}
+                            </li>
+                          ))}
+                        </ul>
+                      ),
+                    },
+                    ...fields.map((f) => ({ label: f.label, value: displayAnswer(f, answers[f.key]), wide: f.field_type === 'textarea' })),
+                    { label: 'Estimated fee', value: fee ? formatMoney(fee) : null },
+                    { label: 'Note', value: note, wide: true },
+                  ]}
+                />
+              </SectionCard>
+              <p className="flex gap-2 rounded-2xl bg-ocean-tint p-4 text-sm text-navy">
+                <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+                After you submit, print the slip from the request page, get the {requirements.filter((r) => r.required).length} required signatures and documents, then bring them to the Registrar’s Office.
+              </p>
+            </>
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Sticky action bar (above the bottom nav on phones) */}
+      <div className={cn(card, 'sticky bottom-[calc(96px+env(safe-area-inset-bottom))] z-30 mt-6 flex gap-2 p-3 md:bottom-4')}>
+        {step > 0 ? (
+          <button type="button" className={cn(btn.outline, 'flex-1 sm:flex-none')} onClick={() => go(step - 1)} disabled={submit.isPending}>
+            <ArrowLeft className="size-4" aria-hidden /> Back
+          </button>
+        ) : (
+          <Link to="/student" className={cn(btn.ghost, 'flex-1 sm:flex-none')}>
+            Cancel
+          </Link>
+        )}
+        {step < STEPS.length - 1 ? (
+          <button type="button" className={cn(btn.gold, 'flex-1 sm:ml-auto sm:flex-none')} onClick={next}>
+            Continue <ArrowRight className="size-4" aria-hidden />
+          </button>
+        ) : (
+          <LoadingButton className="flex-1 sm:ml-auto sm:flex-none" icon={Send} loading={submit.isPending} loadingText="Submitting…" onClick={onSubmit}>
+            Submit request
+          </LoadingButton>
+        )}
+      </div>
+    </Page>
+  )
+}
+
+function displayAnswer(field, value) {
+  if (field.field_type === 'checkbox') return value ? 'Yes' : 'No'
+  if (field.field_type === 'file') return value?.name ?? ''
+  return value === undefined || value === null ? '' : String(value)
+}
+
+/** A selectable document card. When selected, it shows copy type and number of copies. */
+function DocumentTile({ doc, choice, onToggle, onChoice }) {
+  const selected = Boolean(choice)
+  const required = doc.requirements.filter((r) => r.required).length
+  return (
+    <li className={cn(card, 'overflow-hidden transition-[border-color,box-shadow] duration-200', selected && 'border-ocean ring-2 ring-ocean/15')}>
+      <label className="flex cursor-pointer items-start gap-3 p-4">
+        <input type="checkbox" className="sr-only" checked={selected} onChange={onToggle} />
+        <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl transition-colors', selected ? 'bg-ocean text-white' : 'bg-ocean-tint text-ocean')}>
+          <DocIcon name={doc.icon} className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-navy">{doc.name}</span>
+          {doc.description && <span className="mt-0.5 block text-sm text-slate">{doc.description}</span>}
+          <span className="mt-1 block text-xs font-semibold text-ocean">
+            {required} required signature{required === 1 ? '' : 's'} & documents{doc.fee_amount ? ` · ${formatMoney(doc.fee_amount)}` : ''}
+          </span>
+        </span>
+        <span aria-hidden className={cn('mt-1 grid size-6 shrink-0 place-items-center rounded-md border-2 transition-colors', selected ? 'border-ocean bg-ocean text-white' : 'border-input bg-white')}>
+          <Check className={cn('size-4', selected ? 'opacity-100' : 'opacity-0')} strokeWidth={3} />
+        </span>
+      </label>
+      {selected && (doc.copy_options.length > 1 || doc.max_copies > 1) && (
+        <div className="grid grid-cols-1 gap-4 border-t border-line bg-surface/60 p-4 sm:grid-cols-2">
+          {doc.copy_options.length > 1 && (
+            <SelectField id={`copy-${doc.id}`} label="Copy type" value={choice.copy_option} onChange={(e) => onChoice({ copy_option: e.target.value })} options={doc.copy_options.map((o) => ({ value: o, label: o }))} />
+          )}
+          {doc.max_copies > 1 && (
+            <div>
+              <p className="text-sm font-semibold text-ink">Number of copies</p>
+              <div className="mt-2 flex h-12 w-fit items-center rounded-xl border border-line bg-white">
+                <button type="button" className="grid size-12 place-items-center rounded-l-xl text-navy hover:bg-surface disabled:opacity-40" onClick={() => onChoice({ copies: choice.copies - 1 })} disabled={choice.copies <= 1} aria-label="Fewer copies">
+                  <Minus className="size-4" aria-hidden />
+                </button>
+                <span className="w-12 text-center font-bold text-navy tabular-nums" aria-live="polite">
+                  {choice.copies}
+                </span>
+                <button type="button" className="grid size-12 place-items-center rounded-r-xl text-navy hover:bg-surface disabled:opacity-40" onClick={() => onChoice({ copies: choice.copies + 1 })} disabled={choice.copies >= doc.max_copies} aria-label="More copies">
+                  <Plus className="size-4" aria-hidden />
+                </button>
+              </div>
+            </div>
           )}
         </div>
-      </form>
-    </Page>
+      )}
+    </li>
   )
 }
 
@@ -265,12 +371,7 @@ function StepIndicator({ step }) {
       {STEPS.map((label, i) => (
         <li key={label} className="flex flex-1 flex-col gap-1.5" aria-current={i === step ? 'step' : undefined}>
           <span className="h-1.5 overflow-hidden rounded-full bg-line">
-            <motion.span
-              className="block h-full origin-left rounded-full bg-ocean"
-              initial={false}
-              animate={{ scaleX: i <= step ? 1 : 0 }}
-              transition={{ duration: 0.25, ease }}
-            />
+            <motion.span className="block h-full origin-left rounded-full bg-ocean" initial={false} animate={{ scaleX: i <= step ? 1 : 0 }} transition={{ duration: 0.25, ease }} />
           </span>
           <span className={cn('text-xs font-semibold', i === step ? 'text-navy' : 'text-slate')}>
             <span className="sm:hidden">{i === step ? label : ''}</span>
@@ -281,212 +382,5 @@ function StepIndicator({ step }) {
         </li>
       ))}
     </ol>
-  )
-}
-
-function StepType({ templates, category, onCategory, value, onChange, error }) {
-  return (
-    <fieldset className="space-y-3" aria-label="Request type">
-      {/* Graduating / Transferring belongs to the request: it decides the checklist. */}
-      <div className="mb-5">
-        <p className="mb-2 text-lg font-bold text-navy">This request is for</p>
-        <SegmentedControl
-          label="This request is for"
-          layoutId="req-category"
-          value={category}
-          onChange={onCategory}
-          options={[
-            { value: 'GRADUATING', label: 'Graduating' },
-            { value: 'TRANSFERRING', label: 'Transferring' },
-          ]}
-        />
-        <p className="mt-2 text-sm text-slate">
-          {category === 'GRADUATING' ? 'You are finishing your program at this school.' : 'You are moving to another school.'}
-        </p>
-      </div>
-      <p className="mb-3 text-lg font-bold text-navy">Choose a request type</p>
-      {!templates.length && (
-        <EmptyState icon={Info} compact title="No request types for this choice" message="Try the other option, or contact the Registrar’s Office." />
-      )}
-      {templates.map((t) => (
-        <Tile
-          key={t.id}
-          name="request_type"
-          value={t.request_type}
-          checked={value === t.request_type}
-          onChange={() => onChange(t.request_type)}
-          icon={t.request_type === 'GRADUATION_APPLICATION' ? GraduationCap : FileText}
-          title={t.request_type_label}
-          description={t.description}
-          meta={<span className="text-xs font-semibold text-ocean">{t.items.filter((i) => i.required).length} required signatures & documents</span>}
-        />
-      ))}
-      <FieldError id="request_type-error" message={error} />
-    </fieldset>
-  )
-}
-
-function StepDocument({ options, values, register, setValue, errors }) {
-  const purpose = options.purposes.find((p) => p.code === values.purpose)
-  const toggleDoc = (code) => {
-    const set = new Set(values.documents)
-    set.has(code) ? set.delete(code) : set.add(code)
-    setValue('documents', [...set], { shouldValidate: true })
-  }
-  return (
-    <>
-      <SectionCard title="Documents" description="Choose one or more" icon={FileText}>
-        <fieldset aria-describedby={errors.documents ? 'documents-error' : undefined}>
-          <legend className="sr-only">Documents</legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {options.documents.map((d) => (
-              <Tile key={d.code} type="checkbox" checked={values.documents.includes(d.code)} onChange={() => toggleDoc(d.code)} title={d.label} />
-            ))}
-          </div>
-          <FieldError id="documents-error" message={errors.documents?.message} />
-        </fieldset>
-        <div className="mt-5">
-          <p className="text-sm font-semibold text-ink">Copy type</p>
-          <SegmentedControl
-            className="mt-2"
-            label="Copy type"
-            layoutId="copy-type"
-            value={values.copy_type}
-            onChange={(v) => setValue('copy_type', v, { shouldValidate: true })}
-            options={options.copy_types.map((c) => ({ value: c.code, label: c.code === 'ORIGINAL' ? 'Original' : 'Authenticated' }))}
-          />
-        </div>
-      </SectionCard>
-
-      <SectionCard title="Purpose" icon={BookOpen}>
-        <div className="space-y-4">
-          <SelectField id="purpose" label="Purpose" required placeholder="Choose a purpose" error={errors.purpose?.message}
-            options={options.purposes.map((p) => ({ value: p.code, label: p.label }))} {...register('purpose')} />
-          {purpose?.needs_school && (
-            <TextField id="receiving_school" label="Receiving school (“Copy for”)" required error={errors.receiving_school?.message}
-              hint={options.reminders.COPY_FOR} {...register('receiving_school')} />
-          )}
-          {purpose?.needs_other && (
-            <TextField id="purpose_other" label="Please specify" required error={errors.purpose_other?.message} {...register('purpose_other')} />
-          )}
-          {purpose?.note && (
-            <p className="flex gap-2 rounded-xl bg-ocean-tint p-3 text-sm text-navy">
-              <Info className="mt-0.5 size-4 shrink-0" aria-hidden /> {purpose.note}
-            </p>
-          )}
-          <CheckboxField id="ftjs" label="First Time Job Seeker" description="Check if you are availing the free document under the First Time Jobseekers Act." {...register('first_time_job_seeker')} />
-          <TextArea id="student_note" label="Note to the Registrar" optional rows={2} {...register('student_note')} />
-        </div>
-      </SectionCard>
-    </>
-  )
-}
-
-function StepGraduation({ options, register, errors, subjects }) {
-  return (
-    <>
-      <SectionCard title="Academic details" icon={GraduationCap}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SelectField id="semester" label="Semester" required placeholder="Choose" error={errors.semester?.message}
-            options={options.semesters.map((s) => ({ value: s.code, label: s.label }))} {...register('semester')} />
-          <TextField id="school_year" label="School year" required placeholder="2026-2027" inputMode="numeric" error={errors.school_year?.message} {...register('school_year')} />
-          <TextField id="date_of_admission" type="month" label="Date of admission" required error={errors.date_of_admission?.message} {...register('date_of_admission')} />
-          <TextField id="contact_number" type="tel" label="Contact number" required placeholder="0917 123 4567" autoComplete="tel" error={errors.contact_number?.message} {...register('contact_number')} />
-          <TextField id="address" className="sm:col-span-2" label="Complete address" required placeholder="Street / barangay, city, province" autoComplete="street-address" error={errors.address?.message} {...register('address')} />
-          <TextField id="thesis_title" className="sm:col-span-2" label="Thesis / capstone title" optional {...register('thesis_title')} />
-          <CheckboxField id="with_honors" className="sm:col-span-2" label="Graduating with possible honors" {...register('with_honors')} />
-        </div>
-      </SectionCard>
-
-      <SectionCard
-        title="Subjects this semester"
-        description="Each instructor signs your printed form."
-        icon={BookOpen}
-        action={
-          <button type="button" onClick={() => subjects.append({ code: '', title: '', units: '3', instructor: '' })} disabled={subjects.fields.length >= 15}
-            className="inline-flex h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-ocean hover:bg-accent disabled:opacity-50">
-            <Plus className="size-4" aria-hidden /> Add
-          </button>
-        }
-      >
-        <ul className="space-y-3">
-          {subjects.fields.map((field, i) => {
-            const e = errors.subjects?.[i] ?? {}
-            return (
-              <li key={field.id} className="rounded-2xl bg-surface p-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold text-navy">Subject {i + 1}</p>
-                  {subjects.fields.length > 1 && (
-                    <button type="button" onClick={() => subjects.remove(i)} aria-label={`Remove subject ${i + 1}`} className="grid size-10 place-items-center rounded-full text-slate hover:bg-danger-tint hover:text-red-700">
-                      <Trash2 className="size-4" aria-hidden />
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-[minmax(0,1fr)_88px] gap-3 sm:grid-cols-[140px_minmax(0,1fr)_88px]">
-                  <TextField id={`s-code-${i}`} label="Code" required placeholder="IT 401" error={e.code?.message} {...register(`subjects.${i}.code`)} />
-                  <TextField id={`s-title-${i}`} className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto" label="Descriptive title" optional {...register(`subjects.${i}.title`)} />
-                  <TextField id={`s-units-${i}`} label="Units" required inputMode="decimal" error={e.units?.message} {...register(`subjects.${i}.units`)} />
-                  <TextField id={`s-inst-${i}`} className="col-span-2 sm:col-span-3" label="Instructor" required placeholder="Prof. Juan Dela Cruz" error={e.instructor?.message} {...register(`subjects.${i}.instructor`)} />
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-        <FieldError id="subjects-error" message={errors.subjects?.message ?? errors.subjects?.root?.message} />
-      </SectionCard>
-      <TextArea id="student_note" label="Note to the Registrar" optional rows={2} {...register('student_note')} />
-    </>
-  )
-}
-
-function StepChecklist({ template }) {
-  return (
-    <SectionCard title="Your checklist" description="Get these on paper, then bring the form to the Registrar’s Office." icon={ClipboardCheck}>
-      <p className="mb-2 rounded-xl bg-ocean-tint p-3 text-sm text-navy">{template.description}</p>
-      <Checklist items={template.items.map((i) => ({ ...i, is_complete: false }))} />
-    </SectionCard>
-  )
-}
-
-function StepReview({ values, options, template, user, onEdit }) {
-  const label = (list, code) => list.find((x) => x.code === code)?.label ?? code
-  const rows =
-    values.request_type === 'DOCUMENT_REQUEST'
-      ? [
-          { label: 'Documents', value: values.documents.map((d) => label(options.documents, d)).join(', '), wide: true },
-          { label: 'Copy type', value: label(options.copy_types, values.copy_type) },
-          { label: 'Purpose', value: values.purpose === 'OTHERS' ? values.purpose_other : label(options.purposes, values.purpose) },
-          { label: 'Receiving school', value: ['TRANSFER', 'FURTHER_STUDIES'].includes(values.purpose) ? values.receiving_school : '' },
-          { label: 'First Time Job Seeker', value: values.first_time_job_seeker ? 'Yes' : '' },
-          { label: 'Note', value: values.student_note, wide: true },
-        ]
-      : [
-          { label: 'Semester', value: `${label(options.semesters, values.semester)}, S.Y. ${values.school_year}` },
-          { label: 'Date of admission', value: values.date_of_admission },
-          { label: 'Contact number', value: values.contact_number },
-          { label: 'Address', value: values.address, wide: true },
-          { label: 'Thesis title', value: values.thesis_title, wide: true },
-          { label: 'Subjects', value: values.subjects.map((s) => `${s.code} (${s.units}u, ${s.instructor})`).join(' · '), wide: true },
-          { label: 'Note', value: values.student_note, wide: true },
-        ]
-  return (
-    <>
-      <SectionCard
-        title={template?.request_type_label}
-        description={`${user.full_name} · ${user.student_id} · ${values.category === 'TRANSFERRING' ? 'Transferring' : 'Graduating'}`}
-        icon={Check}
-        action={
-          <button type="button" onClick={() => onEdit(1)} className="h-10 rounded-full px-3 text-sm font-semibold text-ocean hover:bg-accent">
-            Edit
-          </button>
-        }
-      >
-        <DetailList rows={rows} />
-      </SectionCard>
-      <p className="flex gap-2 rounded-2xl bg-ocean-tint p-4 text-sm text-navy">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-        After you submit, print the slip from the request page, get the {template?.items.filter((i) => i.required).length} required signatures and documents, then bring them to the Registrar’s Office.
-      </p>
-    </>
   )
 }

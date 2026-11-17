@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Check, ChevronRight, Clock, FileText, GraduationCap, Hash, Paperclip, PenLine } from 'lucide-react'
+import { Check, ChevronRight, Clock, Hash, Paperclip, PenLine } from 'lucide-react'
 import { ProgressBar } from '@/components/common/Page'
 import StatusBadge from '@/components/common/StatusBadge'
 import { STATUS } from '@/config/status'
-import { formatDate, formatDateTime, timeAgo } from '@/lib/format'
+import { openUpload } from '@/api/clearance'
+import DocIcon from '@/components/common/DocIcon'
+import { useAuth } from '@/hooks/useAuth'
+import { formatDate, formatDateTime, formatMoney, timeAgo } from '@/lib/format'
 import { fadeUp, stagger } from '@/lib/motion'
 import { card } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -16,11 +19,11 @@ import { cn } from '@/lib/utils'
  *   HistoryTimeline · DetailList · RequestTypeIcon
  */
 
-export function RequestTypeIcon({ type, className }) {
-  const Icon = type === 'GRADUATION_APPLICATION' ? GraduationCap : FileText
+/** The request's icon = the first document's icon (chosen by the registrar in Document types). */
+export function RequestTypeIcon({ icon, className }) {
   return (
     <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl bg-ocean-tint text-ocean', className)}>
-      <Icon className="size-5" aria-hidden />
+      <DocIcon name={icon} className="size-5" />
     </span>
   )
 }
@@ -35,7 +38,7 @@ export function RequestCard({ request, to, showStudent = false }) {
         className={cn(card, 'block p-4 transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lift active:scale-[0.99]')}
       >
         <div className="flex items-start gap-3">
-          <RequestTypeIcon type={r.request_type} />
+          <RequestTypeIcon icon={r.icon} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-bold text-navy">{showStudent ? r.student.full_name : r.request_type_label}</p>
             <p className="truncate text-sm text-slate">
@@ -235,46 +238,51 @@ export function DetailList({ rows }) {
   )
 }
 
-/** Rows describing a request (used by both roles). */
-export function requestDetailRows(r, options) {
-  const semester = options?.semesters?.find((s) => s.code === r.details?.semester)?.label
-  if (r.request_type === 'GRADUATION_APPLICATION') {
-    const d = r.details ?? {}
-    return [
-      { label: 'Semester', value: semester && `${semester}, S.Y. ${d.school_year}` },
-      { label: 'Date of admission', value: d.date_of_admission },
-      { label: 'Thesis / capstone title', value: d.thesis_title, wide: true },
-      { label: 'Graduating with honors', value: d.with_honors ? 'Possible honors' : 'No' },
-      { label: 'Contact number', value: d.contact_number },
-      { label: 'Address', value: d.address, wide: true },
-      {
-        label: 'Subjects this semester',
-        wide: true,
-        value: d.subjects?.length ? (
-          <ul className="mt-1 divide-y divide-line rounded-xl border border-line">
-            {d.subjects.map((s, i) => (
-              <li key={i} className="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
-                <span className="font-semibold text-navy">
-                  {s.code}
-                  {s.title && <span className="font-normal text-slate"> · {s.title}</span>}
-                </span>
-                <span className="text-slate">
-                  {s.units} units · {s.instructor}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null,
-      },
-      { label: 'Note', value: r.student_note, wide: true },
-    ]
+/** How one answer is shown (Yes/No, dates, file link…). */
+function AnswerValue({ row }) {
+  const { user } = useAuth()
+  const v = row.value
+  if (row.field_type === 'checkbox') return v ? 'Yes' : 'No'
+  if (v === null || v === undefined || v === '') return <span className="text-slate">—</span>
+  if (row.field_type === 'date') return formatDate(`${v}T00:00:00`)
+  if (row.field_type === 'file' && v?.upload_id) {
+    return (
+      <button type="button" onClick={() => openUpload(v.upload_id, user.role)} className="inline-flex items-center gap-1.5 font-semibold text-ocean hover:underline">
+        <Paperclip className="size-4" aria-hidden /> {v.name}
+      </button>
+    )
   }
-  return [
-    { label: 'Documents', value: r.document_labels?.join(', '), wide: true },
-    { label: 'Copy type', value: r.copy_type_label },
-    { label: 'Purpose', value: r.purpose === 'OTHERS' ? r.purpose_other : r.purpose_label },
-    { label: 'Receiving school (“Copy for”)', value: r.receiving_school, wide: true },
-    { label: 'First Time Job Seeker', value: r.first_time_job_seeker ? 'Yes' : null },
-    { label: 'Note', value: r.student_note, wide: true },
-  ]
+  if (row.field_type === 'textarea') return <span className="whitespace-pre-line">{String(v)}</span>
+  return String(v)
+}
+
+/** The student's answers, from the snapshot taken when they submitted. */
+export function answerRows(r) {
+  return (r.answer_rows ?? [])
+    .filter((row) => row.field_type === 'checkbox' || (row.value !== '' && row.value !== null && row.value !== undefined))
+    .map((row) => ({ label: row.label, value: <AnswerValue row={row} />, wide: row.field_type === 'textarea' }))
+}
+
+/** The documents in a request: name, copy type, copies, fee. */
+export function RequestDocumentsList({ documents }) {
+  return (
+    <ul className="divide-y divide-line">
+      {documents.map((d) => {
+        return (
+          <li key={d.id} className="flex items-start gap-3 py-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ocean-tint text-ocean">
+              <DocIcon name={d.icon} className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-navy">{d.name}</span>
+              <span className="block text-sm text-slate">
+                {[d.copy_option, d.copies > 1 ? `${d.copies} copies` : null, d.fee_amount ? `Fee ${formatMoney(d.fee_amount)}` : null].filter(Boolean).join(' · ') || '1 copy'}
+              </span>
+              {d.claim_instructions && <span className="mt-1 block text-sm text-slate">{d.claim_instructions}</span>}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
 }

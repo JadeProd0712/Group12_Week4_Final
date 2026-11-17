@@ -10,6 +10,7 @@ import {
   FileText,
   History,
   Inbox,
+  ListChecks,
   PackageCheck,
   Printer,
   RotateCcw,
@@ -27,9 +28,9 @@ import { ErrorState } from '@/components/common/States'
 import StatusBadge from '@/components/common/StatusBadge'
 import StatusTracker from '@/components/common/StatusTracker'
 import PrintableSlip from '@/components/requests/PrintableSlip'
-import { Checklist, DetailList, HistoryTimeline, requestDetailRows } from '@/components/requests/RequestParts'
+import { Checklist, DetailList, HistoryTimeline, RequestDocumentsList, answerRows } from '@/components/requests/RequestParts'
 import { TONE, statusMeta } from '@/config/status'
-import { live, useOptions } from '@/hooks/useData'
+import { live } from '@/hooks/useData'
 import { useToast } from '@/hooks/useToast'
 import { describeError } from '@/lib/errors'
 import { formatDateTime, formatLongDate, formatMoney, todayISO } from '@/lib/format'
@@ -65,7 +66,6 @@ export default function RequestReview() {
   const back = params.get('from') === 'history' ? '/registrar/history' : '/registrar/requests'
   const queryClient = useQueryClient()
   const toast = useToast()
-  const options = useOptions()
   const query = useQuery({ queryKey: ['registrar-request', id], queryFn: () => fetchRequest(id), ...live })
   const [dialog, setDialog] = useState(null) // receive | approve | return | reject | ready | claim
   const [pendingItem, setPendingItem] = useState(null)
@@ -177,8 +177,11 @@ export default function RequestReview() {
               )}
             </SectionCard>
 
-            <SectionCard title="Request details" icon={FileText}>
-              <DetailList rows={requestDetailRows(r, options.data)} />
+            <SectionCard title={r.documents.length > 1 ? `Documents (${r.documents.length})` : 'Document'} icon={FileText}>
+              <RequestDocumentsList documents={r.documents} />
+            </SectionCard>
+            <SectionCard title="Student's answers" description={`As submitted${r.documents[0]?.version ? ` · form version ${r.documents.map((d) => d.version).join(', ')}` : ''}`} icon={ListChecks}>
+              <DetailList rows={[...answerRows(r), { label: 'Note', value: r.student_note, wide: true }]} />
             </SectionCard>
 
             {(r.claim_date || r.or_number || r.amount) && (
@@ -224,7 +227,7 @@ export default function RequestReview() {
         <ActionBar r={r} missing={missing} onOpen={setDialog} />
       </Page>
 
-      <PrintableSlip request={r} options={options.data} />
+      <PrintableSlip request={r} />
 
       {/* --- Confirmations and reason / claim sheets --- */}
       <ConfirmDialog

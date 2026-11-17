@@ -37,6 +37,36 @@ export const transitionRequest = (id, body) => post(`/registrar/requests/${id}/t
 export const updateItem = (id, itemId, body) => patch(`/registrar/requests/${id}/items/${itemId}/`, body)
 export const fetchActivity = (params) => get('/registrar/activity/', cleanParams(params))
 
+// Document types (registrar CRUD) + what students can request
+export const fetchDocumentTypes = (params) => get('/registrar/document-types/', cleanParams(params))
+export const fetchDocumentType = (id) => get(`/registrar/document-types/${id}/`)
+export const createDocumentType = (body) => post('/registrar/document-types/', body)
+export const updateDocumentType = (id, body) => patch(`/registrar/document-types/${id}/`, body)
+export const deleteDocumentType = (id) => api.delete(`/registrar/document-types/${id}/`).then((r) => r.data)
+export const documentTypeAction = (id, action) => post(`/registrar/document-types/${id}/${action}/`)
+export const reorderDocumentTypes = (ids) => post('/registrar/document-types/reorder/', { ids })
+export const fetchStudentDocumentTypes = (category) => get('/student/document-types/', { category })
+
+/** Uploads one file for a "file" question; returns { id, name, size }. */
+export function uploadStudentFile(file) {
+  const form = new FormData()
+  form.append('file', file)
+  return api
+    .post('/student/uploads/', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 })
+    .then((r) => r.data)
+}
+
+/** Opens a private uploaded file in a new tab (needs our token, so it can't be a plain link). */
+export async function openUpload(id, role) {
+  const base = role === 'STUDENT' ? '/student/uploads' : '/registrar/uploads'
+  const tab = window.open('', '_blank') // open first (inside the click) so pop-up blockers allow it
+  const response = await api.get(`${base}/${id}/`, { responseType: 'blob', timeout: 60000 })
+  const url = URL.createObjectURL(response.data)
+  if (tab) tab.location.href = url
+  else window.location.href = url
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 // Registrar — students
 export const fetchStudents = (params) => get('/registrar/students/', cleanParams(params))
 export const fetchStudentSummaryCounts = () => get('/registrar/students/summary/')

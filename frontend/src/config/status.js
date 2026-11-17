@@ -59,11 +59,6 @@ export const TRACK = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'READY_FOR_CLAIM'
 export const ACTIVE_STATUSES = ['SUBMITTED', 'UNDER_REVIEW', 'NEEDS_REVISION', 'APPROVED', 'READY_FOR_CLAIM']
 export const FINAL_STATUSES = ['CLAIMED', 'REJECTED', 'CANCELLED']
 
-export const REQUEST_TYPES = {
-  GRADUATION_APPLICATION: { label: 'Application for Graduation', short: 'Graduation' },
-  DOCUMENT_REQUEST: { label: 'Document Request', short: 'Documents' },
-}
-
 export const CATEGORIES = {
   GRADUATING: 'Graduating',
   TRANSFERRING: 'Transferring',

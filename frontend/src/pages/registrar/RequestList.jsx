@@ -10,8 +10,8 @@ import { LiveIndicator, Page, PageHeader } from '@/components/common/Page'
 import { ListSkeleton, TableSkeleton } from '@/components/common/Skeleton'
 import { EmptyState, ErrorState } from '@/components/common/States'
 import { RequestCardList, RequestTable } from '@/components/requests/RequestParts'
-import { CATEGORIES, REQUEST_TYPES, STATUS } from '@/config/status'
-import { live } from '@/hooks/useData'
+import { CATEGORIES, STATUS } from '@/config/status'
+import { live, useOptions } from '@/hooks/useData'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useToast } from '@/hooks/useToast'
 import { useUrlState } from '@/hooks/useUrlState'
@@ -47,7 +47,7 @@ const SORTS = {
     { value: 'name', label: 'Student name' },
   ],
 }
-const DEFAULTS = { status: '', q: '', type: '', category: '', date_from: '', date_to: '', ordering: '', page: 1 }
+const DEFAULTS = { status: '', q: '', document: '', category: '', date_from: '', date_to: '', ordering: '', page: 1 }
 
 export default function RequestList({ scope = 'active' }) {
   const isHistory = scope === 'history'
@@ -56,6 +56,9 @@ export default function RequestList({ scope = 'active' }) {
   const [exporting, setExporting] = useState(false)
   const isDesktop = useMediaQuery('(min-width: 1024px)')
   const toast = useToast()
+  const options = useOptions()
+  const documentTypes = options.data?.document_types ?? []
+  const docName = (id) => documentTypes.find((d) => String(d.id) === String(id))?.name ?? 'Document'
 
   const query = useQuery({
     queryKey: ['registrar-requests', scope, state],
@@ -66,13 +69,13 @@ export default function RequestList({ scope = 'active' }) {
   const results = query.data?.results ?? []
 
   const advanced = [
-    state.type && { key: 'type', label: REQUEST_TYPES[state.type]?.label ?? state.type, onRemove: () => setState({ type: '' }) },
+    state.document && { key: 'document', label: docName(state.document), onRemove: () => setState({ document: '' }) },
     state.category && { key: 'category', label: CATEGORIES[state.category] ?? state.category, onRemove: () => setState({ category: '' }) },
     state.date_from && { key: 'from', label: `From ${formatDate(`${state.date_from}T00:00:00`)}`, onRemove: () => setState({ date_from: '' }) },
     state.date_to && { key: 'to', label: `Until ${formatDate(`${state.date_to}T00:00:00`)}`, onRemove: () => setState({ date_to: '' }) },
   ].filter(Boolean)
   const filtered = Boolean(state.q || state.status || advanced.length)
-  const clearAll = () => setState({ q: '', status: '', type: '', category: '', date_from: '', date_to: '' })
+  const clearAll = () => setState({ q: '', status: '', document: '', category: '', date_from: '', date_to: '' })
 
   const onExport = async () => {
     if (exporting) return
@@ -162,13 +165,13 @@ export default function RequestList({ scope = 'active' }) {
       )}
       <LiveIndicator updatedAt={query.dataUpdatedAt} fetching={query.isFetching} onRefresh={() => query.refetch()} />
 
-      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} state={state} onApply={(patch) => setState(patch)} />
+      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} state={state} documentTypes={documentTypes} onApply={(patch) => setState(patch)} />
     </Page>
   )
 }
 
 /** Advanced filters: bottom sheet on phones, side drawer on tablet/desktop. Applies on "Show results". */
-function FilterSheet({ open, onClose, state, onApply }) {
+function FilterSheet({ open, onClose, state, documentTypes, onApply }) {
   // a local draft, so nothing changes until the registrar taps "Show results"
   const [draft, setDraft] = useState(state)
   const [prevOpen, setPrevOpen] = useState(open)
@@ -184,10 +187,10 @@ function FilterSheet({ open, onClose, state, onApply }) {
       open={open}
       onClose={onClose}
       title="Filters"
-      description="Narrow the list by type, category and date submitted."
+      description="Narrow the list by document, category and date submitted."
       footer={
         <div className="flex gap-2">
-          <button type="button" className={btn.outline} onClick={() => setDraft((d) => ({ ...d, type: '', category: '', date_from: '', date_to: '' }))}>
+          <button type="button" className={btn.outline} onClick={() => setDraft((d) => ({ ...d, document: '', category: '', date_from: '', date_to: '' }))}>
             Reset
           </button>
           <button
@@ -195,7 +198,7 @@ function FilterSheet({ open, onClose, state, onApply }) {
             className={`${btn.gold} flex-1`}
             disabled={badRange}
             onClick={() => {
-              onApply({ type: draft.type, category: draft.category, date_from: draft.date_from, date_to: draft.date_to })
+              onApply({ document: draft.document, category: draft.category, date_from: draft.date_from, date_to: draft.date_to })
               onClose()
             }}
           >
@@ -206,12 +209,12 @@ function FilterSheet({ open, onClose, state, onApply }) {
     >
       <div className="space-y-5">
         <SelectField
-          id="f-type"
-          label="Request type"
-          value={draft.type}
-          onChange={set('type')}
-          placeholder="All types"
-          options={Object.entries(REQUEST_TYPES).map(([value, t]) => ({ value, label: t.label }))}
+          id="f-document"
+          label="Document"
+          value={draft.document}
+          onChange={set('document')}
+          placeholder="All documents"
+          options={documentTypes.map((d) => ({ value: String(d.id), label: d.is_active ? d.name : `${d.name} (archived)` }))}
         />
         <SelectField
           id="f-category"

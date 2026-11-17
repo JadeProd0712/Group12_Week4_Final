@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarCheck2, ClipboardCheck, FileText, History, Printer, RotateCcw, Send, TriangleAlert } from 'lucide-react'
+import { Ban, CalendarCheck2, ClipboardCheck, FileText, History, ListChecks, Printer, RotateCcw, Send, TriangleAlert } from 'lucide-react'
 import { cancelRequest, fetchMyRequest, resubmitRequest } from '@/api/clearance'
 import { TextArea } from '@/components/common/FormField'
 import LoadingButton from '@/components/common/LoadingButton'
@@ -11,11 +11,11 @@ import Skeleton from '@/components/common/Skeleton'
 import { ErrorState } from '@/components/common/States'
 import StatusBadge from '@/components/common/StatusBadge'
 import StatusTracker from '@/components/common/StatusTracker'
-import { Checklist, DetailList, HistoryTimeline, requestDetailRows } from '@/components/requests/RequestParts'
+import { Checklist, DetailList, HistoryTimeline, RequestDocumentsList, answerRows } from '@/components/requests/RequestParts'
 import PrintableSlip from '@/components/requests/PrintableSlip'
 import { TONE, statusMeta } from '@/config/status'
 import { site } from '@/config/site'
-import { live, useOptions } from '@/hooks/useData'
+import { live } from '@/hooks/useData'
 import { useToast } from '@/hooks/useToast'
 import { describeError } from '@/lib/errors'
 import { formatDateTime, formatLongDate, formatMoney } from '@/lib/format'
@@ -26,7 +26,6 @@ export default function RequestDetail() {
   const { id } = useParams()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const options = useOptions()
   const query = useQuery({ queryKey: ['my-request', id], queryFn: () => fetchMyRequest(id), ...live })
   const [dialog, setDialog] = useState(null) // 'cancel' | 'resubmit'
   const [note, setNote] = useState('')
@@ -137,8 +136,11 @@ export default function RequestDetail() {
                 </p>
               )}
             </SectionCard>
-            <SectionCard title="Request details" icon={FileText}>
-              <DetailList rows={requestDetailRows(r, options.data)} />
+            <SectionCard title={r.documents.length > 1 ? `Documents (${r.documents.length})` : 'Document'} icon={FileText}>
+              <RequestDocumentsList documents={r.documents} />
+            </SectionCard>
+            <SectionCard title="Your answers" description="As submitted" icon={ListChecks}>
+              <DetailList rows={[...answerRows(r), { label: 'Note', value: r.student_note, wide: true }]} />
             </SectionCard>
           </div>
 
@@ -172,7 +174,7 @@ export default function RequestDetail() {
         </div>
       </Page>
 
-      <PrintableSlip request={r} options={options.data} />
+      <PrintableSlip request={r} />
 
       <ConfirmDialog
         open={dialog === 'cancel'}

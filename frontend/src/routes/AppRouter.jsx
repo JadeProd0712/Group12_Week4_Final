@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import AppShell from '@/components/shell/AppShell'
 import Login from '@/pages/public/Login'
 import Welcome from '@/pages/public/Welcome'
@@ -23,7 +23,8 @@ const RegistrarDashboard = lazy(() => import('@/pages/registrar/Dashboard'))
 const RequestList = lazy(() => import('@/pages/registrar/RequestList'))
 const RequestReview = lazy(() => import('@/pages/registrar/RequestReview'))
 const ActivityLog = lazy(() => import('@/pages/registrar/ActivityLog'))
-const Checklists = lazy(() => import('@/pages/registrar/Checklists'))
+const DocumentTypes = lazy(() => import('@/pages/registrar/DocumentTypes'))
+const DocumentTypeEditor = lazy(() => import('@/pages/registrar/DocumentTypeEditor'))
 const Students = lazy(() => import('@/pages/registrar/Students'))
 const StudentRecord = lazy(() => import('@/pages/registrar/StudentRecord'))
 const ImportStudents = lazy(() => import('@/pages/registrar/ImportStudents'))
@@ -65,7 +66,10 @@ export default function AppRouter() {
           <Route path="requests/:id" element={<RequestReview />} />
           <Route path="history" element={<RequestList key="history" scope="history" />} />
           <Route path="activity" element={<ActivityLog />} />
-          <Route path="checklists" element={<Checklists />} />
+          <Route path="document-types" element={<DocumentTypes />} />
+          <Route path="document-types/:id" element={<DocumentTypeEditor />} />
+          {/* old link: checklists now live inside each document type */}
+          <Route path="checklists" element={<Navigate to="/registrar/document-types" replace />} />
           <Route path="students" element={<Students />} />
           <Route path="students/import" element={<ImportStudents />} />
           <Route path="students/:id" element={<StudentRecord />} />

@@ -1,6 +1,6 @@
 # ClearTrack: Project Progress and Plan
 
-_Last updated: 2026-11-17 (layout fixes, analytics, roster/import/activation/notifications done; next: Document types)._
+_Last updated: 2026-11-17 (document types as data done; next: browser check, registrar settings extras, PWA, end-to-end)._
 
 To resume: read this file, run `git log --oneline`, then continue from **"Next step"** below.
 
@@ -32,6 +32,7 @@ To resume: read this file, run `git log --oneline`, then continue from **"Next s
 | 7c | Roster (list, add/edit, record), CSV + XLSX import with preview, import history + rejected CSV, Activate / Forgot / Set password pages, Notifications page | ✅ Built (not browser-checked) |
 | 6b | Layout bugs (sideways overflow, bottom nav off-screen) + registrar analytics (`/api/registrar/analytics/`, charts, `seed_demo_history` / `clear_demo_history`) | ✅ Built |
 | 8 | PWA basics (manifest, icons, offline page) | ⏳ Not started |
+| 11 | **Document types as data**: models + snapshot + merge + server validation + registrar list/editor with Student view + data-driven wizard; 16 seeded types from the Request Slip / graduation form (DRAFT, confirm with registrar); old requests migrated | ✅ Built (API tested, 52 backend tests) |
 | 9 | End-to-end test of both demo journeys, bug fixes, final report | ⏳ Not started |
 | 10 | Launch screen + Welcome page at `/` (art = `frontend/public/images/cleartrack-welcome-bg.png`, currently a PLACEHOLDER) | ✅ Built (not browser-checked) |
 | 5c | PasswordField fix: Edge's own eye hidden (index.css), our eye centered inside the field | ✅ Done |
@@ -67,6 +68,17 @@ The registrar pages still show "This page is being built".
 - Email: django-anymail[brevo]. Set `BREVO_API_KEY` + `EMAIL_FROM` in backend/.env; test with `python manage.py send_test_email you@example.com`. See README.
 - Not yet checked in a browser by Claude (the Chrome extension wasn't connected); API checked with curl, 39 backend tests pass, build passes.
 
+## How to add a document type (demo for the registrar)
+
+1. Log in as the registrar → More / sidebar → **Document types** → **New document type**.
+2. Basics: name, short description, icon, who can request it, copy options, max copies.
+3. Form fields: **Add question** (type: short text, dropdown, date, file …). Same key on two documents = asked once.
+4. Requirements: **Add requirement** (signature / document / value, who signs it, graduating-only if needed).
+5. Fee & claim: fee, OR number needed, claim instructions. Watch the **Student view** while you type.
+6. **Create document type** → log in as a student → New request: it's there with its own form and checklist.
+Editing later creates a new version; submitted requests keep their own copy (snapshot). Used types can only be archived.
+Dev database backup from before this change: `backend/db.sqlite3.backup-before-document-types`.
+
 ## Menu audit (2026-11-17)
 
 | Route | Menu | Status |
@@ -75,7 +87,7 @@ The registrar pages still show "This page is being built".
 | /student/notifications, /student/profile, /student/help, /student/settings | More | real |
 | /registrar (dashboard + analytics), /registrar/requests, /registrar/requests/:id, /registrar/history | Dashboard, Requests, History | real |
 | /registrar/students, /students/:id, /students/import, /registrar/imports, /imports/:id | Students, Import, Import history | real (was placeholder) |
-| /registrar/activity, /registrar/checklists, /registrar/notifications, /profile, /settings | More | real |
+| /registrar/activity, /registrar/document-types (+ /new, /:id), /registrar/notifications, /profile, /settings | More | real (Checklists page replaced by Document types) |
 | /, /login, /activate, /forgot-password, /set-password | public | real (activate/forgot/set were placeholders) |
 
 `npm run check:placeholders` fails if "being built" / "coming soon" text comes back.
@@ -87,10 +99,7 @@ safety net on html/body/#root, dev-only `[overflow]` console warnings (`lib/devO
 
 ## Next step
 
-1. **Document types as data** (the big one): DocumentType / DocumentFormField / DocumentRequirement (with applies_to),
-   RequestDocument + snapshot on submit, merged checklist, server validation, archive vs delete, registrar CRUD page +
-   step editor with live student preview, wizard + detail + review rendered from the snapshot, migrate demo requests,
-   update analytics "by document" to use DocumentType. Open question: one request with several documents (planned) or one per document?
+1. Check Document types + the new wizard in the browser (see "How to add a document type" below).
 2. Registrar Settings extras: office contact info + default claim instructions stored in the DB (now in config/site.js).
 3. PWA basics, end-to-end test of both journeys.
 4. Brevo: only the key is missing (see README "Email").

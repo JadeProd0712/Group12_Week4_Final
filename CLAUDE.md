@@ -20,7 +20,11 @@ Design: "Modern Campus Official" (tokens in frontend/src/index.css). Mobile-firs
 - Only 2 roles: `STUDENT` (graduating or transferring) and `REGISTRAR` (the admin). No office accounts.
   `createsuperuser` makes a REGISTRAR with Django-admin access. `is_staff` only means "can open /admin/".
 - Signatures (Program Head, Librarian, Alumni Coordinator, subject teachers, Program Chairperson, OSAS)
-  are still collected on paper. Checklist items are DATA (ChecklistTemplate per request type + category).
+  are still collected on paper. Documents, their form fields and checklists are DATA: DocumentType +
+  DocumentFormField + DocumentRequirement (applies_to: BOTH/GRADUATING/TRANSFERRING), managed by the registrar
+  on the Document types page. A request has 1+ RequestDocument; on submit the fields and requirements are
+  SNAPSHOT (later edits never change old requests), questions merge by key, requirements by label+type.
+  Used types can only be archived. Never hard-code a document, signature or request type in code.
 - Flow: student submits online → brings signed form to the registrar → registrar presses
   "Receive documents" (Under Review) → ticks each checklist item → Approve / Return for revision (reason) /
   Reject (reason, final) → "Mark ready for claim" (claim date, OR#, amount) → "Mark as claimed" → History.

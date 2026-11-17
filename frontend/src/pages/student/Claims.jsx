@@ -82,7 +82,7 @@ export default function Claims() {
             {claimed.data.results.map((r) => (
               <li key={r.id}>
                 <Link to={`/student/requests/${r.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-surface sm:px-5">
-                  <RequestTypeIcon type={r.request_type} className="size-10" />
+                  <RequestTypeIcon icon={r.icon} className="size-10" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-navy">{r.request_type_label}</span>
                     <span className="block text-sm text-slate">

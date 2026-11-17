@@ -8,7 +8,7 @@ export const LIVE_INTERVAL = 12_000
 /** Options for useQuery that keep a screen "live" (status changes show up without refreshing). */
 export const live = { refetchInterval: LIVE_INTERVAL, refetchIntervalInBackground: false, refetchOnWindowFocus: true }
 
-/** Choice lists + checklist templates (rarely change → cached for 10 minutes). */
+/** Choice lists (statuses, field types, document type names) — rarely change → cached for 10 minutes. */
 export function useOptions() {
   return useQuery({ queryKey: ['options'], queryFn: fetchOptions, staleTime: 10 * 60_000 })
 }
