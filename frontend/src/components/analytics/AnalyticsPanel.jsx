@@ -1,21 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useReducedMotion } from 'motion/react'
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Clock, Download, FileText, Minus, PieChart as PieIcon, Table2, Timer, TrendingUp, Users } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, Clock, Download, FileText, Minus, PieChart as PieIcon, Table2, Timer, TrendingUp, Users } from 'lucide-react'
 import { downloadFile, fetchAnalytics } from '@/api/clearance'
 import { SegmentedControl } from '@/components/common/Controls'
 import LoadingButton from '@/components/common/LoadingButton'
@@ -30,26 +17,21 @@ import { cn } from '@/lib/utils'
 /*
  * Registrar analytics (lazy-loaded: the chart library only downloads when this panel shows).
  *
- * Layout: phones 1 column · tablet 2 columns · desktop 12-column grid
- *   KPIs → Requests over time (wide) + Status donut → Documents + Weekday + Turnaround + Category
+ * Layout: phones 1 column · tablet 2 · desktop 12-column grid
+ *   KPIs → Requests over time (8) + Status (4) → Most requested (4) + Busiest day (4) + Turnaround (4) → Category
  *
- * Colors come from the theme tokens (CSS variables), never hard-coded hex.
- * Every chart has an aria-label summary and a hidden data table; desktop has "View as table".
+ * Honest charts:
+ *   - sparse data → bars (a smooth curve would invent values between days that had nothing)
+ *   - turnaround averages need at least 3 finished requests, otherwise "Not enough data yet"
+ * Colors come from the theme tokens (CSS variables). Every chart has an aria summary + table view.
  */
 
 const RANGE_KEY = 'cleartrack:analytics-range'
-const C = {
-  navy: 'var(--color-navy)',
-  ocean: 'var(--color-ocean)',
-  gold: 'var(--color-gold)',
-  line: 'var(--color-line)',
-  slate: 'var(--color-slate)',
-}
-// status colors are reserved for statuses (same meaning as the badges)
+const C = { navy: 'var(--color-navy)', ocean: 'var(--color-ocean)', gold: 'var(--color-gold)', goldDark: 'var(--color-gold-dark)', line: 'var(--color-line)', slate: 'var(--color-slate)' }
 const STATUS_COLOR = {
   SUBMITTED: 'var(--color-completed)',
   UNDER_REVIEW: 'var(--color-pending)',
-  NEEDS_REVISION: 'var(--color-orange-500)', // matches the Needs Revision badge
+  NEEDS_REVISION: 'var(--color-orange-500)',
   APPROVED: 'var(--color-approved)',
   READY_FOR_CLAIM: 'var(--color-green-700)',
   CLAIMED: 'var(--color-navy)',
@@ -88,7 +70,7 @@ export default function AnalyticsPanel() {
     try {
       sessionStorage.setItem(RANGE_KEY, value)
     } catch {
-      /* private mode: choice just isn't remembered */
+      /* private mode: the choice just isn't remembered */
     }
   }
 
@@ -96,8 +78,8 @@ export default function AnalyticsPanel() {
     if (exporting) return
     setExporting(true)
     try {
-      await downloadFile('/registrar/analytics/', { range, export: 'csv' }, `cleartrack-summary-${range}.csv`)
-      toast.success({ key: 'analytics-export', title: 'Summary downloaded', message: 'Open it in Excel or Google Sheets.' })
+      const name = await downloadFile('/registrar/analytics/', { range, export: 'csv' }, `cleartrack-summary-${range}.csv`)
+      toast.success({ key: 'analytics-export', title: 'Summary downloaded', message: `${name} · open it in Excel or Google Sheets.` })
     } catch (error) {
       toast.error({ key: 'analytics-export', title: 'Couldn’t export', message: describeError(error) })
     } finally {
@@ -106,10 +88,10 @@ export default function AnalyticsPanel() {
   }
 
   return (
-    <section aria-labelledby="analytics-title" className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section id="analytics" aria-labelledby="analytics-title" className="scroll-mt-24 space-y-5">
+      <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 id="analytics-title" className="text-xl font-extrabold text-navy">
+          <h2 id="analytics-title" className="text-xl font-extrabold text-navy sm:text-2xl">
             Analytics
           </h2>
           <p className="text-sm text-slate">{d ? `${formatDay(d.start)} – ${formatDay(d.end)}` : 'How requests are moving'}</p>
@@ -128,12 +110,7 @@ export default function AnalyticsPanel() {
             ]}
           />
           {isDesktop && (
-            <button
-              type="button"
-              onClick={() => setAsTable((v) => !v)}
-              aria-pressed={asTable}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold text-navy hover:bg-surface"
-            >
+            <button type="button" onClick={() => setAsTable((v) => !v)} aria-pressed={asTable} className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold text-navy hover:bg-surface">
               {asTable ? <BarChart3 className="size-4" aria-hidden /> : <Table2 className="size-4" aria-hidden />}
               {asTable ? 'View as charts' : 'View as table'}
             </button>
@@ -155,32 +132,29 @@ export default function AnalyticsPanel() {
       ) : query.isError && !d ? (
         <ErrorState title="Couldn’t load analytics" onRetry={() => query.refetch()} retrying={query.isFetching} />
       ) : (
-        <div className={cn('grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12', query.isFetching && 'opacity-80 transition-opacity')}>
+        <div className={cn('grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12', query.isFetching && 'opacity-80 transition-opacity')}>
           <Kpis kpis={d.kpis} />
 
-          <SectionCard className="md:col-span-2 lg:col-span-8" title="Requests over time" description="Submitted vs claimed per day" icon={TrendingUp}>
+          <ChartCard className="md:col-span-2 lg:col-span-8" title="Requests over time" description="Submitted and claimed per day" icon={TrendingUp}>
             <TimeSeries data={d.series} animate={animate} asTable={asTable} />
-          </SectionCard>
-
-          <SectionCard className="lg:col-span-4" title="Where requests are now" description="Current status of every request" icon={PieIcon}>
+          </ChartCard>
+          <ChartCard className="md:col-span-2 lg:col-span-4" title="Where requests are now" description="Current status of every request" icon={PieIcon}>
             <StatusDonut data={d.status} animate={animate} asTable={asTable} />
-          </SectionCard>
+          </ChartCard>
 
-          <SectionCard className="lg:col-span-5" title="Most requested" description="Documents in this period" icon={FileText}>
+          <ChartCard className="md:col-span-2 lg:col-span-4" title="Most requested" description="Documents in this period" icon={FileText}>
             <Documents data={d.by_document} animate={animate} asTable={asTable} />
-          </SectionCard>
-
-          <SectionCard className="lg:col-span-3" title="Busiest day" description="Submissions per weekday" icon={CalendarDays}>
+          </ChartCard>
+          <ChartCard className="lg:col-span-4" title="Busiest day" description="Submissions per weekday" icon={CalendarDays}>
             <Weekdays data={d.by_weekday} animate={animate} asTable={asTable} />
-          </SectionCard>
-
-          <SectionCard className="lg:col-span-4" title="Turnaround" description="Average days per stage" icon={Timer}>
+          </ChartCard>
+          <ChartCard className="lg:col-span-4" title="Turnaround" description="Average days per stage" icon={Timer}>
             <Turnaround data={d.turnaround} />
-          </SectionCard>
+          </ChartCard>
 
-          <SectionCard className="md:col-span-2 lg:col-span-12" title="Graduating vs transferring" description="Requests in this period" icon={Users}>
+          <ChartCard className="md:col-span-2 lg:col-span-12" title="Graduating vs transferring" description="Requests in this period" icon={Users} minHeight={false}>
             <CategorySplit data={d.by_category} />
-          </SectionCard>
+          </ChartCard>
         </div>
       )}
       {d && <LiveIndicator updatedAt={query.dataUpdatedAt} fetching={query.isFetching} onRefresh={() => query.refetch()} />}
@@ -188,72 +162,18 @@ export default function AnalyticsPanel() {
   )
 }
 
-/* ---------- pieces ---------- */
+/** SectionCard with a minimum height so charts never look squeezed, and a scroll margin under the sticky top bar. */
+function ChartCard({ className, minHeight = true, ...props }) {
+  return <SectionCard className={cn('scroll-mt-24', minHeight && 'min-h-[22rem]', className)} bodyClassName="p-4 sm:p-6" {...props} />
+}
+
+/* ---------- helpers ---------- */
 
 const shortDay = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' })
 function formatDay(iso) {
   return shortDay.format(new Date(`${iso}T00:00:00`))
 }
-
-function Kpis({ kpis }) {
-  const items = [
-    { key: 'submitted', label: 'Submitted', icon: FileText, goodWhen: 'up', unit: '' },
-    { key: 'claimed', label: 'Claimed', icon: TrendingUp, goodWhen: 'up', unit: '' },
-    { key: 'avg_turnaround_days', label: 'Avg. days to claim', icon: Clock, goodWhen: 'down', unit: ' days' },
-    { key: 'open_now', label: 'Open right now', icon: BarChart3, goodWhen: null, unit: '' },
-  ]
-  return (
-    <div className="grid grid-cols-2 gap-3 md:col-span-2 lg:col-span-12 lg:grid-cols-4">
-      {items.map((item) => {
-        const k = kpis[item.key]
-        return (
-          <div key={item.key} className="rounded-2xl border border-line bg-white p-4 shadow-soft">
-            <div className="flex items-center justify-between gap-2">
-              <span className="grid size-9 place-items-center rounded-xl bg-ocean-tint text-ocean">
-                <item.icon className="size-[18px]" aria-hidden />
-              </span>
-              <Trend change={k.change} goodWhen={item.goodWhen} />
-            </div>
-            <p className="mt-3 text-2xl font-extrabold text-navy tabular-nums">
-              {k.value ?? '—'}
-              {k.value != null && item.unit && <span className="text-base font-bold text-slate">{item.unit}</span>}
-            </p>
-            <p className="text-sm font-medium text-slate">{item.label}</p>
-            {item.goodWhen && <p className="mt-0.5 text-xs text-slate">vs previous period{k.previous != null ? `: ${k.previous}` : ''}</p>}
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-/** Arrow + % change. Color says good/bad; the arrow icon says up/down (never color alone). */
-function Trend({ change, goodWhen }) {
-  if (change == null || goodWhen == null) {
-    return (
-      <span className="inline-flex items-center gap-0.5 rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-slate">
-        <Minus className="size-3.5" aria-hidden /> <span className="sr-only">No comparison</span>—
-      </span>
-    )
-  }
-  const up = change > 0
-  const flat = change === 0
-  const good = flat ? null : (up && goodWhen === 'up') || (!up && goodWhen === 'down')
-  const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums',
-        good == null ? 'bg-surface text-slate' : good ? 'bg-approved/12 text-green-700' : 'bg-rejected/12 text-red-700',
-      )}
-      title={good == null ? 'No change' : good ? 'Better than the previous period' : 'Worse than the previous period'}
-    >
-      <Icon className="size-3.5" aria-hidden />
-      {flat ? '0%' : `${up ? '+' : ''}${change}%`}
-      <span className="sr-only">{good == null ? '' : good ? ' (better)' : ' (worse)'}</span>
-    </span>
-  )
-}
+const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0)
 
 function ChartBox({ label, height = 240, children }) {
   return (
@@ -265,10 +185,10 @@ function ChartBox({ label, height = 240, children }) {
   )
 }
 
-/** Hidden by default (screen readers read it); shown when "View as table" is on. */
+/** Hidden for sighted users (screen readers read it); shown when "View as table" is on. */
 function DataTable({ caption, columns, rows, visible }) {
   return (
-    <table className={cn('w-full text-left text-sm', visible ? 'mt-1' : 'sr-only')}>
+    <table className={cn('w-full text-left text-sm', visible ? '' : 'sr-only')}>
       <caption className="sr-only">{caption}</caption>
       <thead className="text-xs font-bold tracking-wide text-slate uppercase">
         <tr>
@@ -309,51 +229,126 @@ function ChartTooltip({ active, payload, label, labelFormatter }) {
   )
 }
 
+function Legend({ color, label, value }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm text-slate">
+      <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
+      {label}
+      {value != null && <strong className="text-ink tabular-nums">{value}</strong>}
+    </span>
+  )
+}
+
+/* ---------- KPIs ---------- */
+
+function Kpis({ kpis }) {
+  const items = [
+    { key: 'submitted', label: 'Submitted', icon: FileText, goodWhen: 'up', unit: '' },
+    { key: 'claimed', label: 'Claimed', icon: Check, goodWhen: 'up', unit: '' },
+    { key: 'avg_turnaround_days', label: 'Avg. days to claim', icon: Clock, goodWhen: 'down', unit: ' days' },
+    { key: 'open_now', label: 'Open right now', icon: BarChart3, goodWhen: null, unit: '' },
+  ]
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:col-span-2 lg:col-span-12 lg:grid-cols-4">
+      {items.map((item) => {
+        const k = kpis[item.key]
+        return (
+          <div key={item.key} className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-soft sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="grid size-9 place-items-center rounded-xl bg-ocean-tint text-ocean">
+                <item.icon className="size-[18px]" aria-hidden />
+              </span>
+              <Trend change={k.change} goodWhen={item.goodWhen} />
+            </div>
+            <p className="mt-3 text-2xl font-extrabold text-navy tabular-nums sm:text-3xl">
+              {k.value ?? '—'}
+              {k.value != null && item.unit && <span className="text-base font-bold text-slate">{item.unit}</span>}
+            </p>
+            <p className="text-sm font-medium text-slate">{item.label}</p>
+            {item.goodWhen && <p className="mt-0.5 truncate text-xs text-slate">Previous period: {k.previous ?? '—'}</p>}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Arrow + % change. Color says better/worse; the arrow says up/down (never color alone). */
+function Trend({ change, goodWhen }) {
+  if (change == null || goodWhen == null) {
+    return (
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-slate" title="No comparison available">
+        <Minus className="size-3.5" aria-hidden />
+        <span className="sr-only">No comparison</span>
+      </span>
+    )
+  }
+  const up = change > 0
+  const flat = change === 0
+  const good = flat ? null : (up && goodWhen === 'up') || (!up && goodWhen === 'down')
+  const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight
+  return (
+    <span
+      className={cn('inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums', good == null ? 'bg-surface text-slate' : good ? 'bg-approved/12 text-green-700' : 'bg-rejected/12 text-red-700')}
+      title={good == null ? 'No change' : good ? 'Better than the previous period' : 'Worse than the previous period'}
+    >
+      <Icon className="size-3.5" aria-hidden />
+      {flat ? '0%' : `${up ? '+' : ''}${change}%`}
+      <span className="sr-only">{good == null ? '' : good ? ' (better)' : ' (worse)'}</span>
+    </span>
+  )
+}
+
+/* ---------- Requests over time ---------- */
+
 function TimeSeries({ data, animate, asTable }) {
   const total = data.reduce((s, r) => s + r.submitted, 0)
   const claimed = data.reduce((s, r) => s + r.claimed, 0)
   if (total === 0 && claimed === 0) return <EmptyState compact icon={TrendingUp} title="No requests in this period" message="Try a longer date range." />
-  const table = <DataTable caption="Requests per day" columns={['Date', 'Submitted', 'Claimed']} rows={data.map((r) => [formatDay(r.date), r.submitted, r.claimed])} visible={asTable} />
-  if (asTable) return <div className="max-h-72 overflow-y-auto">{table}</div>
+  const activeDays = data.filter((r) => r.submitted || r.claimed).length
+  const sparse = activeDays / data.length < 0.4 || total + claimed < 20 // mostly empty days → bars, not a curve
+  const tickEvery = Math.max(1, Math.ceil(data.length / 6)) // about 6 date labels
+  const table = <DataTable caption="Requests per day" columns={['Date', 'Submitted', 'Claimed']} rows={data.filter((r) => r.submitted || r.claimed).map((r) => [formatDay(r.date), r.submitted, r.claimed])} visible={asTable} />
+  const legend = (
+    <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1">
+      <Legend color={C.ocean} label="Submitted" value={total} />
+      <Legend color={C.gold} label="Claimed" value={claimed} />
+    </div>
+  )
+  if (asTable) return <div className="max-h-80 overflow-y-auto">{legend}{table}</div>
+  const common = { data, margin: { top: 8, right: 8, left: 0, bottom: 0 } }
+  const axes = (
+    <>
+      <CartesianGrid stroke={C.line} vertical={false} />
+      <XAxis dataKey="date" tickFormatter={formatDay} tick={axisTick} tickLine={false} axisLine={false} interval={tickEvery - 1} />
+      <YAxis allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} width={32} />
+      <Tooltip content={<ChartTooltip labelFormatter={formatDay} />} cursor={sparse ? { fill: 'var(--color-ocean-tint)' } : { stroke: C.line }} />
+    </>
+  )
   return (
     <>
+      {legend}
       <ChartBox label={`Requests over time: ${total} submitted and ${claimed} claimed in this period.`} height={260}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-          <defs>
-            <linearGradient id="g-sub" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={C.ocean} stopOpacity={0.28} />
-              <stop offset="100%" stopColor={C.ocean} stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="g-claim" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={C.gold} stopOpacity={0.35} />
-              <stop offset="100%" stopColor={C.gold} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid stroke={C.line} vertical={false} />
-          <XAxis dataKey="date" tickFormatter={formatDay} tick={axisTick} tickLine={false} axisLine={false} minTickGap={24} />
-          <YAxis allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} width={40} />
-          <Tooltip content={<ChartTooltip labelFormatter={formatDay} />} />
-          <Area type="monotone" name="Submitted" dataKey="submitted" stroke={C.ocean} strokeWidth={2} fill="url(#g-sub)" isAnimationActive={animate} />
-          <Area type="monotone" name="Claimed" dataKey="claimed" stroke="var(--color-gold-dark)" strokeWidth={2} fill="url(#g-claim)" isAnimationActive={animate} />
-        </AreaChart>
+        {sparse ? (
+          <BarChart {...common} barGap={2}>
+            {axes}
+            <Bar dataKey="submitted" name="Submitted" fill={C.ocean} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={animate} />
+            <Bar dataKey="claimed" name="Claimed" fill={C.gold} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={animate} />
+          </BarChart>
+        ) : (
+          <LineChart {...common}>
+            {axes}
+            <Line type="linear" dataKey="submitted" name="Submitted" stroke={C.ocean} strokeWidth={2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} isAnimationActive={animate} />
+            <Line type="linear" dataKey="claimed" name="Claimed" stroke={C.goldDark} strokeWidth={2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} isAnimationActive={animate} />
+          </LineChart>
+        )}
       </ChartBox>
-      <div className="mt-2 flex flex-wrap gap-4 text-sm text-slate">
-        <Legend color={C.ocean} label={`Submitted (${total})`} />
-        <Legend color={C.gold} label={`Claimed (${claimed})`} />
-      </div>
       {table}
     </>
   )
 }
 
-function Legend({ color, label }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
-      {label}
-    </span>
-  )
-}
+/* ---------- Status donut ---------- */
 
 function StatusDonut({ data, animate, asTable }) {
   const rows = data.filter((s) => s.count > 0)
@@ -362,10 +357,10 @@ function StatusDonut({ data, animate, asTable }) {
   return (
     <>
       {!asTable && (
-        <div className="relative">
-          <ChartBox label={`Status breakdown of ${total} requests: ${rows.map((r) => `${r.label} ${r.count}`).join(', ')}.`} height={200}>
+        <div className="relative mx-auto max-w-[220px]">
+          <ChartBox label={`Status of ${total} requests: ${rows.map((r) => `${r.label} ${r.count}`).join(', ')}.`} height={190}>
             <PieChart>
-              <Pie data={rows} dataKey="count" nameKey="label" innerRadius="62%" outerRadius="92%" paddingAngle={2} stroke="none" isAnimationActive={animate}>
+              <Pie data={rows} dataKey="count" nameKey="label" innerRadius="64%" outerRadius="94%" paddingAngle={rows.length > 1 ? 2 : 0} stroke="none" isAnimationActive={animate}>
                 {rows.map((r) => (
                   <Cell key={r.status} fill={STATUS_COLOR[r.status]} />
                 ))}
@@ -375,18 +370,19 @@ function StatusDonut({ data, animate, asTable }) {
           </ChartBox>
           <div className="pointer-events-none absolute inset-0 grid place-items-center text-center" aria-hidden>
             <div>
-              <p className="text-2xl font-extrabold text-navy tabular-nums">{total}</p>
+              <p className="text-3xl font-extrabold text-navy tabular-nums">{total}</p>
               <p className="text-xs font-medium text-slate">requests</p>
             </div>
           </div>
         </div>
       )}
-      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
+      <ul className="mt-4 space-y-2 text-sm">
         {rows.map((r) => (
           <li key={r.status} className="flex min-w-0 items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLOR[r.status] }} aria-hidden />
-            <span className="truncate text-slate">{r.label}</span>
-            <span className="ml-auto font-semibold text-ink tabular-nums">{r.count}</span>
+            <span className="min-w-0 flex-1 truncate text-slate">{r.label}</span>
+            <span className="font-semibold text-ink tabular-nums">{r.count}</span>
+            <span className="w-10 text-right text-xs text-slate tabular-nums">{pct(r.count, total)}%</span>
           </li>
         ))}
       </ul>
@@ -394,21 +390,40 @@ function StatusDonut({ data, animate, asTable }) {
   )
 }
 
+/* ---------- Most requested ---------- */
+
+/** Y-axis label that never wraps or overlaps: shortened with "…", full name in a tooltip. */
+function DocTick({ x, y, payload, width }) {
+  const full = String(payload.value)
+  const maxChars = Math.max(10, Math.floor(width / 7.2))
+  const text = full.length > maxChars ? `${full.slice(0, maxChars - 1)}…` : full
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <title>{full}</title>
+      <text x={-6} y={0} dy={4} textAnchor="end" fontSize={12} fill="var(--color-ink)">
+        {text}
+      </text>
+    </g>
+  )
+}
+
 function Documents({ data, animate, asTable }) {
+  const isPhone = !useMediaQuery('(min-width: 640px)')
   if (!data.length) return <EmptyState compact icon={FileText} title="No requests in this period" message="Try a longer date range." />
   const table = <DataTable caption="Requests by document" columns={['Document', 'Requests']} rows={data.map((r) => [r.label, r.count])} visible={asTable} />
   if (asTable) return table
-  // short labels so bars stay readable on phones ("Transcript of Records (TOR)" → "Transcript of Records")
-  const rows = data.map((r) => ({ ...r, short: r.label.replace(/\s*\(.*\)$/, '').replace(/^Certificat(e|ion) of /, 'Cert. of ') }))
+  const labelWidth = isPhone ? 120 : 150
+  const rows = data.map((r) => ({ ...r, short: r.label.replace(/^Certification of /, 'Cert. of ') }))
   return (
     <>
-      <ChartBox label={`Most requested: ${data.map((r) => `${r.label} ${r.count}`).join(', ')}.`} height={Math.max(160, rows.length * 36)}>
-        <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 16, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={C.line} horizontal={false} />
-          <XAxis type="number" allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="short" width={128} tick={axisTick} tickLine={false} axisLine={false} />
+      <ChartBox label={`Most requested: ${data.map((r) => `${r.label} ${r.count}`).join(', ')}.`} height={rows.length * 40 + 16}>
+        <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 36, left: 0, bottom: 0 }} barCategoryGap={12}>
+          <XAxis type="number" hide allowDecimals={false} />
+          <YAxis type="category" dataKey="short" width={labelWidth} tickLine={false} axisLine={false} tick={(props) => <DocTick {...props} width={labelWidth} />} />
           <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--color-ocean-tint)' }} />
-          <Bar dataKey="count" name="Requests" fill={C.ocean} radius={[0, 6, 6, 0]} barSize={18} isAnimationActive={animate} />
+          <Bar dataKey="count" name="Requests" fill={C.ocean} radius={[0, 6, 6, 0]} barSize={22} isAnimationActive={animate}>
+            <LabelList dataKey="count" position="right" fontSize={12} fontWeight={700} fill="var(--color-navy)" />
+          </Bar>
         </BarChart>
       </ChartBox>
       {table}
@@ -416,79 +431,101 @@ function Documents({ data, animate, asTable }) {
   )
 }
 
+/* ---------- Busiest day ---------- */
+
 function Weekdays({ data, animate, asTable }) {
   const max = Math.max(...data.map((r) => r.count))
-  if (!max) return <EmptyState compact icon={CalendarDays} title="No requests in this period" />
+  if (!max) return <EmptyState compact icon={CalendarDays} title="No requests in this period" message="Try a longer date range." />
   const peak = data.find((r) => r.count === max)
   const table = <DataTable caption="Submissions per weekday" columns={['Day', 'Requests']} rows={data.map((r) => [r.day, r.count])} visible={asTable} />
   if (asTable) return table
   return (
     <>
-      <ChartBox label={`Busiest day is ${peak.day} with ${peak.count} submissions.`} height={200}>
-        <BarChart data={data} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
+      {/* no y-axis (it was clipped on small cards): the value sits on top of each bar instead */}
+      <ChartBox label={`Busiest day is ${peak.day} with ${peak.count} submissions.`} height={220}>
+        <BarChart data={data} margin={{ top: 22, right: 4, left: 4, bottom: 0 }}>
           <CartesianGrid stroke={C.line} vertical={false} />
           <XAxis dataKey="day" tick={axisTick} tickLine={false} axisLine={false} interval={0} />
-          <YAxis allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} width={36} />
+          <YAxis hide allowDecimals={false} domain={[0, 'dataMax']} />
           <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--color-ocean-tint)' }} />
-          <Bar dataKey="count" name="Requests" radius={[6, 6, 0, 0]} isAnimationActive={animate}>
+          <Bar dataKey="count" name="Requests" radius={[6, 6, 0, 0]} maxBarSize={32} isAnimationActive={animate}>
             {data.map((r) => (
               <Cell key={r.day} fill={r.count === max ? C.gold : C.ocean} />
             ))}
+            <LabelList dataKey="count" position="top" fontSize={12} fontWeight={700} fill="var(--color-navy)" />
           </Bar>
         </BarChart>
       </ChartBox>
-      <p className="mt-2 text-sm text-slate">
-        Busiest: <strong className="text-navy">{peak.day}</strong> (gold bar)
+      <p className="mt-3 text-sm text-slate">
+        Busiest: <strong className="text-navy">{peak.day}</strong> <span className="text-xs">(gold bar)</span>
       </p>
       {table}
     </>
   )
 }
 
+/* ---------- Turnaround ---------- */
+
 function Turnaround({ data }) {
-  const measured = data.stages.filter((s) => s.days != null)
-  if (!measured.length) return <EmptyState compact icon={Timer} title="Not enough finished requests" message="Averages appear once requests move through each stage." />
-  const max = Math.max(...measured.map((s) => s.days), 0.1)
+  const usable = data.stages.filter((s) => s.enough && s.days != null)
+  const max = Math.max(...usable.map((s) => s.days), 0.1)
   return (
     <div>
-      <ol className="space-y-4">
-        {data.stages.map((s) => {
+      <ol className="relative space-y-5 pl-7 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-0.5 before:bg-line">
+        {data.stages.map((s, i) => {
           const slow = s.key === data.slowest
+          const ok = s.enough && s.days != null
           return (
-            <li key={s.key}>
-              <div className="flex items-baseline justify-between gap-2 text-sm">
-                <span className={cn('font-semibold', slow ? 'text-navy' : 'text-ink')}>{s.label}</span>
-                <span className="font-bold text-navy tabular-nums">{s.days == null ? '—' : `${s.days} d`}</span>
+            <li key={s.key} className="relative">
+              <span className={cn('absolute top-0 -left-7 grid size-6 place-items-center rounded-full text-[11px] font-bold', slow ? 'bg-gold text-navy' : 'bg-navy text-white')} aria-hidden>
+                {i + 1}
+              </span>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">{s.label}</span>
+                <span className="shrink-0 font-bold text-navy tabular-nums">{ok ? `${s.days} d` : '—'}</span>
               </div>
-              <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-accent">
-                <div className={cn('h-full rounded-full', slow ? 'bg-gold' : 'bg-ocean')} style={{ width: `${s.days == null ? 0 : Math.max(4, (s.days / max) * 100)}%` }} />
-              </div>
-              {slow && <p className="mt-1 text-xs font-semibold text-gold-ink">Slowest stage</p>}
+              {ok ? (
+                <>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-accent">
+                    <div className={cn('h-full rounded-full', slow ? 'bg-gold' : 'bg-ocean')} style={{ width: `${Math.max(4, (s.days / max) * 100)}%` }} />
+                  </div>
+                  <p className="mt-1 text-xs text-slate">
+                    Based on {s.samples} request{s.samples === 1 ? '' : 's'}
+                    {slow && <strong className="ml-1 text-gold-ink">· Slowest stage</strong>}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-1 text-xs text-slate">
+                  Not enough data yet ({s.samples} of {data.min_samples} needed)
+                </p>
+              )}
             </li>
           )
         })}
       </ol>
-      <p className="mt-4 rounded-xl bg-ocean-tint p-3 text-sm text-navy">
-        Submit to claim: <strong>{data.overall_days == null ? '—' : `${data.overall_days} days`}</strong> on average. Lower is better.
+      <p className="mt-5 rounded-xl bg-ocean-tint p-3 text-sm text-navy">
+        Submit to claim: <strong>{data.overall_days == null ? 'not enough data yet' : `${data.overall_days} days on average`}</strong>. Lower is better.
       </p>
     </div>
   )
 }
 
+/* ---------- Category split ---------- */
+
 function CategorySplit({ data }) {
   const total = data.reduce((s, r) => s + r.count, 0)
   if (!total) return <EmptyState compact icon={Users} title="No requests in this period" />
   const [g, t] = data
-  const gp = Math.round((g.count / total) * 100)
+  const gp = pct(g.count, total)
   return (
     <div>
       <div className="flex h-4 overflow-hidden rounded-full bg-accent" role="img" aria-label={`Graduating ${g.count} (${gp}%), Transferring ${t.count} (${100 - gp}%).`}>
         <div className="h-full bg-navy" style={{ width: `${gp}%` }} />
         <div className="h-full bg-gold" style={{ width: `${100 - gp}%` }} />
       </div>
-      <div className="mt-3 flex flex-wrap justify-between gap-3 text-sm">
-        <Legend color={C.navy} label={`Graduating: ${g.count} (${gp}%)`} />
-        <Legend color={C.gold} label={`Transferring: ${t.count} (${100 - gp}%)`} />
+      <div className="mt-3 flex flex-wrap justify-between gap-3">
+        <Legend color={C.navy} label="Graduating" value={`${g.count} (${gp}%)`} />
+        <Legend color={C.gold} label="Transferring" value={`${t.count} (${100 - gp}%)`} />
       </div>
     </div>
   )
@@ -496,18 +533,18 @@ function CategorySplit({ data }) {
 
 function AnalyticsSkeleton() {
   return (
-    <div role="status" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-12">
+    <div role="status" className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12">
       <span className="sr-only">Loading analytics…</span>
-      <div className="grid grid-cols-2 gap-3 md:col-span-2 lg:col-span-12 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:col-span-2 lg:col-span-12 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-32 rounded-2xl" />
+          <Skeleton key={i} className="h-36 rounded-2xl" />
         ))}
       </div>
-      <Skeleton className="h-80 rounded-2xl md:col-span-2 lg:col-span-8" />
-      <Skeleton className="h-80 rounded-2xl lg:col-span-4" />
-      <Skeleton className="h-64 rounded-2xl lg:col-span-5" />
-      <Skeleton className="h-64 rounded-2xl lg:col-span-3" />
-      <Skeleton className="h-64 rounded-2xl lg:col-span-4" />
+      <Skeleton className="h-[22rem] rounded-2xl md:col-span-2 lg:col-span-8" />
+      <Skeleton className="h-[22rem] rounded-2xl md:col-span-2 lg:col-span-4" />
+      <Skeleton className="h-[22rem] rounded-2xl md:col-span-2 lg:col-span-4" />
+      <Skeleton className="h-[22rem] rounded-2xl lg:col-span-4" />
+      <Skeleton className="h-[22rem] rounded-2xl lg:col-span-4" />
     </div>
   )
 }

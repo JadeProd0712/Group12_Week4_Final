@@ -8,7 +8,7 @@ Returned blocks:
   kpis           totals for the range + the same numbers for the previous range of equal length
   series         one row per day: submitted, claimed (days with nothing are filled with 0)
   status         how many requests are in each status RIGHT NOW
-  by_document    which documents are asked for most (top 8 + "Other")
+  by_document    which documents are asked for most (top 6 + "Other")
   by_weekday     submissions per weekday (Mon..Sun)
   turnaround     average days per stage, and which stage is slowest
   by_category    Graduating vs Transferring
@@ -40,11 +40,15 @@ def _window(days, offset=0):
     return start_day, to_dt(start_day), to_dt(end_day)
 
 
-def _avg_days(qs, start_field, end_field):
+MIN_SAMPLES = 3  # fewer finished requests than this = "not enough data yet" (an average of 1 is misleading)
+
+
+def _avg_days(qs, start_field, end_field, with_count=False):
     """Average (end - start) in days, computed in SQL. None when there is nothing to average."""
     duration = ExpressionWrapper(F(end_field) - F(start_field), output_field=DurationField())
-    value = qs.filter(**{f"{start_field}__isnull": False, f"{end_field}__isnull": False}).aggregate(v=Avg(duration))["v"]
-    return round(value.total_seconds() / 86400, 1) if value is not None else None
+    agg = qs.filter(**{f"{start_field}__isnull": False, f"{end_field}__isnull": False}).aggregate(v=Avg(duration), n=Count("id"))
+    value = round(agg["v"].total_seconds() / 86400, 1) if agg["v"] is not None else None
+    return (value, agg["n"]) if with_count else value
 
 
 def _kpis(start, end):
@@ -102,8 +106,8 @@ def build_analytics(range_key):
         RequestDocument.objects.filter(request__in=in_range).values("name").annotate(n=Count("id")).order_by("-n", "name")
         .values_list("name", "n")
     )
-    by_document = [{"label": label, "count": n} for label, n in ranked[:8]]
-    other = sum(n for _, n in ranked[8:])
+    by_document = [{"label": label, "count": n} for label, n in ranked[:6]]
+    other = sum(n for _, n in ranked[6:])
     if other:
         by_document.append({"label": "Other", "count": other})
 
@@ -116,14 +120,19 @@ def build_analytics(range_key):
     # Turnaround per stage (requests that reached each stage within the range)
     reached_approved = in_range.filter(status__in=[Status.APPROVED, Status.READY_FOR_CLAIM, Status.CLAIMED])
     claimed_in_range = in_range.filter(status=Status.CLAIMED)
-    stages = [
-        {"key": "receive", "label": "Submitted → Under Review", "days": _avg_days(in_range, "created_at", "received_at")},
-        {"key": "decide", "label": "Under Review → Approved", "days": _avg_days(reached_approved, "received_at", "decided_at")},
-        {"key": "release", "label": "Approved → Claimed", "days": _avg_days(claimed_in_range, "decided_at", "closed_at")},
-    ]
-    measured = [s for s in stages if s["days"] is not None]
+    stages = []
+    for key, label, qs_, start_f, end_f in (
+        ("receive", "Submitted → Under Review", in_range, "created_at", "received_at"),
+        ("decide", "Under Review → Approved", reached_approved, "received_at", "decided_at"),
+        ("release", "Approved → Claimed", claimed_in_range, "decided_at", "closed_at"),
+    ):
+        stage_days, samples = _avg_days(qs_, start_f, end_f, with_count=True)
+        stages.append({"key": key, "label": label, "days": stage_days, "samples": samples, "enough": samples >= MIN_SAMPLES})
+    measured = [s for s in stages if s["days"] is not None and s["enough"]]
     slowest = max(measured, key=lambda s: s["days"])["key"] if measured else None
-    turnaround = {"stages": stages, "slowest": slowest, "overall_days": _avg_days(claimed_in_range, "created_at", "closed_at")}
+    overall, overall_n = _avg_days(claimed_in_range, "created_at", "closed_at", with_count=True)
+    turnaround = {"stages": stages, "slowest": slowest, "overall_days": overall if overall_n >= MIN_SAMPLES else None,
+                  "overall_samples": overall_n, "min_samples": MIN_SAMPLES}
 
     # Category split
     cat = dict(in_range.values("category").annotate(n=Count("id")).values_list("category", "n"))

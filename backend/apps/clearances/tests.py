@@ -234,14 +234,23 @@ class AnalyticsTests(TestCase):
         self.assertEqual(sum(d["count"] for d in data["by_weekday"]), 3)
 
     def test_stage_durations_and_slowest(self):
-        # received after 1 day, approved 2 days later, claimed 5 days after approval
-        self.make(20, Status.CLAIMED, received_after=1, decided_after=3, closed_after=8)
+        # received after 1 day, approved 2 days later, claimed 5 days after approval (3 samples = enough)
+        for _ in range(3):
+            self.make(20, Status.CLAIMED, received_after=1, decided_after=3, closed_after=8)
         self.client.force_authenticate(self.registrar)
         data = self.client.get(self.URL, {"range": "30d"}).data
         stages = {s["key"]: s["days"] for s in data["turnaround"]["stages"]}
         self.assertEqual(stages, {"receive": 1.0, "decide": 2.0, "release": 5.0})
         self.assertEqual(data["turnaround"]["slowest"], "release")
         self.assertEqual(data["turnaround"]["overall_days"], 8.0)
+
+    def test_turnaround_needs_three_samples(self):
+        self.make(20, Status.CLAIMED, received_after=1, decided_after=3, closed_after=8)  # only one
+        self.client.force_authenticate(self.registrar)
+        data = self.client.get(self.URL, {"range": "30d"}).data
+        self.assertFalse(any(s["enough"] for s in data["turnaround"]["stages"]))
+        self.assertIsNone(data["turnaround"]["slowest"])
+        self.assertIsNone(data["turnaround"]["overall_days"])
 
     def test_csv_export(self):
         self.make(1)
