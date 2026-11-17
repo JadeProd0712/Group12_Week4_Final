@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Mail, MapPin, Phone } from 'lucide-react'
 import { Logo } from '@/components/common/Brand'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useSite } from '@/hooks/useSite'
 import { ease, stagger } from '@/lib/motion'
 import { btn } from '@/lib/styles'
@@ -15,9 +15,7 @@ import { cn } from '@/lib/utils'
 export default function AuthLayout({ title, panelTitle, panelText, back = { to: '/login', label: 'Back to log in' }, children }) {
   const site = useSite() // office details from the server (the registrar can edit them)
   const reduceMotion = useReducedMotion()
-  useEffect(() => {
-    document.title = `${title} | ${site.name}`
-  }, [title, site.name])
+  usePageTitle(title)
 
   return (
     <div className="min-h-svh bg-surface md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">

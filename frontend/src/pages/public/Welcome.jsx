@@ -6,6 +6,7 @@ import WelcomeScreen from '@/components/welcome/WelcomeScreen'
 import { homeFor } from '@/config/roles'
 import { site } from '@/config/site'
 import { useAuth } from '@/hooks/useAuth'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 /*
  * "/" = Launch screen (≈1.5 s, once per browser session) → Welcome screen.
@@ -37,9 +38,7 @@ export default function Welcome() {
   const reduceMotion = useReducedMotion()
   const [launching, setLaunching] = useState(() => !reduceMotion && !launchSeen())
 
-  useEffect(() => {
-    document.title = `Welcome | ${site.name}`
-  }, [])
+  usePageTitle() // tab shows just "ClearTrack"
 
   useEffect(() => {
     if (!launching) return

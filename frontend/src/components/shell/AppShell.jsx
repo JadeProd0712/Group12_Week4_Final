@@ -10,6 +10,7 @@ import { NAV, titleFor } from '@/config/nav'
 import { site } from '@/config/site'
 import { live, useNotifications } from '@/hooks/useData'
 import { useAuth } from '@/hooks/useAuth'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useToast } from '@/hooks/useToast'
 import { badgeCount } from '@/lib/format'
 import { iconBtn } from '@/lib/styles'
@@ -41,9 +42,7 @@ export default function AppShell() {
 
   // Browser tab title, e.g. "My requests | ClearTrack" (screen readers announce it too).
   // Pages with their own detail title (like a request reference) may set it themselves.
-  useEffect(() => {
-    document.title = title ? `${title} | ${site.name}` : site.name
-  }, [title])
+  usePageTitle(title || undefined)
 
   const runAction = () => (nav.action.search ? setSheet('search') : navigate(nav.action.to))
 

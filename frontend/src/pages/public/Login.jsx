@@ -15,6 +15,7 @@ import { site } from '@/config/site'
 import { STATUS, TRACK } from '@/config/status'
 import { STUDENT_ID_EXAMPLE, normalizeIdentifier } from '@/config/studentId'
 import { useAuth } from '@/hooks/useAuth'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { useToast } from '@/hooks/useToast'
 import { ease, fadeUp, stagger } from '@/lib/motion'
 import { btn } from '@/lib/styles'
@@ -53,9 +54,7 @@ export default function Login() {
     defaultValues: { identifier: '', password: '' },
   })
 
-  useEffect(() => {
-    document.title = `Log in | ${site.name}`
-  }, [])
+  usePageTitle() // tab shows just "ClearTrack"
 
   // Autofocus the first field on larger screens only (on phones it would pop up the keyboard)
   useEffect(() => {
@@ -199,8 +198,8 @@ function MobileHero() {
         transition={{ duration: 0.5, ease }}
       />
       {/* overlay, strongest at the top and left where the text is, so white text keeps 4.5:1 contrast */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-navy/90 via-navy/70 to-ocean/70" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-navy/70 via-navy/30 to-transparent" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-b from-navy/65 via-navy/30 to-ocean/20" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-navy/35 via-navy/10 to-transparent" />
 
       <div className="flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <Logo tone="light" />
@@ -291,7 +290,7 @@ function PhotoPanel() {
         fetchPriority="high"
       />
       {/* overlay keeps white text readable (contrast ≥ 4.5:1) over any photo */}
-      <div aria-hidden className="absolute inset-0 bg-linear-to-br from-navy/95 via-navy/88 to-ocean/80" />
+      <div aria-hidden className="absolute inset-0 bg-linear-to-br from-navy/75 via-navy/45 to-ocean/25" />
 
       <div className="relative">
         <Logo tone="light" />
