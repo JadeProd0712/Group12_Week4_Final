@@ -63,7 +63,7 @@ export function StatGrid({ children, className }) {
       variants={stagger(0.05)}
       initial="hidden"
       animate="show"
-      className={cn('grid grid-cols-2 gap-3 lg:grid-cols-4', className)}
+      className={cn('grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))] gap-3 lg:grid-cols-4', className)}
     >
       {children}
     </motion.div>
@@ -93,12 +93,12 @@ export function SummaryStat({ icon: Icon, label, value, hint, tone = 'ocean', to
   )
   const classes = cn(
     card,
-    'block p-4 transition-[transform,box-shadow,border-color] duration-200',
+    'block min-w-0 p-4 transition-[transform,box-shadow,border-color] duration-200',
     to && 'hover:-translate-y-0.5 hover:shadow-lift active:scale-[0.98]',
     active && 'border-ocean ring-2 ring-ocean/15',
   )
   return (
-    <motion.div variants={fadeUp}>
+    <motion.div variants={fadeUp} className="min-w-0">
       {to ? (
         <Link to={to} className={classes}>
           {body}
@@ -113,7 +113,8 @@ export function SummaryStat({ icon: Icon, label, value, hint, tone = 'ocean', to
 /** A white card section with an optional title row + action. Never nest cards inside. */
 export function SectionCard({ title, description, icon: Icon, action, children, className, bodyClassName, id }) {
   return (
-    <section id={id} className={cn(card, className)}>
+    // min-w-0: inside a grid, a card may shrink to the screen width (charts never push it wider)
+    <section id={id} className={cn('min-w-0', card, className)}>
       {(title || action) && (
         <div className="flex items-start gap-3 border-b border-line px-4 py-3.5 sm:px-5">
           {Icon && (

@@ -194,11 +194,11 @@ function BottomNav({ nav, counts, onAction, onMore, moreOpen }) {
     <nav
       aria-label="Main"
       className={cn(
-        'no-print fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-50 transition-[opacity,transform] duration-200 md:hidden',
+        'no-print fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(12px+env(safe-area-inset-bottom))] transition-[opacity,transform] duration-200 md:hidden',
         keyboardOpen && 'pointer-events-none translate-y-[140%] opacity-0',
       )}
     >
-      <div className="mx-auto grid h-[68px] max-w-md grid-cols-5 items-center rounded-[26px] border border-line bg-white/95 px-1.5 shadow-lift backdrop-blur-md">
+      <div className="mx-auto grid h-[68px] w-full max-w-md grid-cols-5 items-center rounded-[26px] border border-line bg-white/95 px-1.5 shadow-lift backdrop-blur-md">
         <TabLink item={first} counts={counts} />
         <TabLink item={second} counts={counts} />
         <div className="flex justify-center">
@@ -228,15 +228,39 @@ function BottomNav({ nav, counts, onAction, onMore, moreOpen }) {
   )
 }
 
-/** True while the on-screen keyboard is up (phones), so the bottom nav can step aside. */
+/**
+ * True while the on-screen keyboard is up (phones), so the bottom nav can step aside.
+ *
+ * Two things must BOTH be true, otherwise the nav stays visible:
+ *   1. the user is typing in a field (input / textarea / select / contenteditable), and
+ *   2. the visible screen got much shorter than the window (the keyboard took the space).
+ * Why both: on pages like the registrar dashboard the screen height also changes when charts
+ * load, the address bar slides away or the page zooms — without rule 1 the nav vanished there
+ * and only came back after scrolling. `vv.height * vv.scale` cancels out pinch-zoom.
+ */
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false)
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
-    const update = () => setOpen(window.innerHeight - vv.height > 150)
+    const isTyping = () => {
+      const el = document.activeElement
+      if (!el) return false
+      if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true
+      // Buttons-like inputs (checkbox, radio, date…) don't open a text keyboard
+      return el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'date', 'time', 'datetime-local', 'month', 'week'].includes(el.type)
+    }
+    const update = () => setOpen(isTyping() && window.innerHeight - vv.height * vv.scale > 150)
+    // focusout fires before focus moves, so check again on the next frame
+    const later = () => requestAnimationFrame(update)
     vv.addEventListener('resize', update)
-    return () => vv.removeEventListener('resize', update)
+    document.addEventListener('focusin', later)
+    document.addEventListener('focusout', later)
+    return () => {
+      vv.removeEventListener('resize', update)
+      document.removeEventListener('focusin', later)
+      document.removeEventListener('focusout', later)
+    }
   }, [])
   return open
 }
