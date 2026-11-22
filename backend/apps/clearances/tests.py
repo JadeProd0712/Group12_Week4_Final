@@ -233,6 +233,26 @@ class AnalyticsTests(TestCase):
         self.assertEqual(tor["count"], 3)
         self.assertEqual(sum(d["count"] for d in data["by_weekday"]), 3)
 
+    def test_requests_by_course(self):
+        # 2 requests from BSIT (one typed with extra spaces/lowercase = same course), 1 from BSBA,
+        # 1 from a student with no course on file, and 1 BSIT request outside the 7-day range.
+        self.student.program = "BS Information Technology"
+        self.student.save()
+        bsba = User.objects.create_user(email="s3@test.com", password="x", role=Role.STUDENT,
+                                        student_id="023A-20002", program="BS Business Administration")
+        messy = User.objects.create_user(email="s4@test.com", password="x", role=Role.STUDENT,
+                                         student_id="023A-20003", program="  bs information  technology ")
+        none = User.objects.create_user(email="s5@test.com", password="x", role=Role.STUDENT, student_id="023A-20004")
+        self.make(1)
+        self.make(30)  # too old for 7d
+        for student, category in ((messy, "TRANSFERRING"), (bsba, "GRADUATING"), (none, "GRADUATING")):
+            ClearanceRequest.objects.create(student=student, category=category)
+        self.client.force_authenticate(self.registrar)
+        rows = self.client.get(self.URL, {"range": "7d"}).data["by_program"]
+        self.assertEqual(rows[0], {"label": "BS Information Technology", "count": 2, "graduating": 1, "transferring": 1})
+        self.assertEqual({r["label"]: r["count"] for r in rows[1:]},
+                         {"BS Business Administration": 1, "No course on file": 1})
+
     def test_stage_durations_and_slowest(self):
         # received after 1 day, approved 2 days later, claimed 5 days after approval (3 samples = enough)
         for _ in range(3):

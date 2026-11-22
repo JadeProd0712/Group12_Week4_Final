@@ -9,6 +9,7 @@ Returned blocks:
   series         one row per day: submitted, claimed (days with nothing are filled with 0)
   status         how many requests are in each status RIGHT NOW
   by_document    which documents are asked for most (top 6 + "Other")
+  by_program     which courses (student's program) send the most requests (top 8 + "Other")
   by_weekday     submissions per weekday (Mon..Sun)
   turnaround     average days per stage, and which stage is slowest
   by_category    Graduating vs Transferring
@@ -17,13 +18,15 @@ Returned blocks:
 from datetime import datetime, timedelta
 
 from django.core.cache import cache
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F
+from django.db.models import Avg, Count, Q, DurationField, ExpressionWrapper, F
 from django.db.models.functions import ExtractIsoWeekDay, TruncDate
 from django.utils import timezone
 
 from .models import ACTIVE_STATUSES, ClearanceRequest, RequestDocument, Status
 
 RANGES = {"7d": 7, "30d": 30, "90d": 90}
+TOP_PROGRAMS = 8
+NO_PROGRAM = "No course on file"
 CACHE_SECONDS = 30
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -69,6 +72,50 @@ def _change(current, previous):
     return round((current - previous) / previous * 100)
 
 
+def _by_program(in_range):
+    """
+    Requests per course in the range, most first. The course is the student's `program`
+    (from the roster import). One GROUP BY query: total + how many were Graduating/Transferring.
+    Students without a course are grouped as "No course on file"; after the top 8 the rest
+    are added up as "Other" so the chart stays readable.
+    """
+    rows = list(
+        in_range.values("student__program")
+        .annotate(
+            n=Count("id"),
+            grad=Count("id", filter=Q(category="GRADUATING")),
+            trans=Count("id", filter=Q(category="TRANSFERRING")),
+        )
+        .order_by("-n", "student__program")
+    )
+    # The same course typed with different spaces/case (e.g. "bs it" vs "BS IT ") is one course.
+    # The label shown is the spelling used by the most requests (ties: the one typed cleanly).
+    merged, best = {}, {}
+    for r in rows:
+        raw = r["student__program"] or ""
+        name = " ".join(raw.split())
+        key = name.casefold()
+        if key not in merged:
+            merged[key] = {"label": name or NO_PROGRAM, "count": 0, "graduating": 0, "transferring": 0}
+        rank = (r["n"], raw == name)
+        if name and rank > best.get(key, (0, False)):
+            best[key] = rank
+            merged[key]["label"] = name
+        merged[key]["count"] += r["n"]
+        merged[key]["graduating"] += r["grad"]
+        merged[key]["transferring"] += r["trans"]
+    ranked = sorted(merged.values(), key=lambda r: (-r["count"], r["label"]))
+    top, rest = ranked[:TOP_PROGRAMS], ranked[TOP_PROGRAMS:]
+    if rest:
+        top.append({
+            "label": "Other",
+            "count": sum(r["count"] for r in rest),
+            "graduating": sum(r["graduating"] for r in rest),
+            "transferring": sum(r["transferring"] for r in rest),
+        })
+    return top
+
+
 def build_analytics(range_key):
     days = RANGES[range_key]
     start_day, start, end = _window(days)
@@ -111,6 +158,8 @@ def build_analytics(range_key):
     if other:
         by_document.append({"label": "Other", "count": other})
 
+    by_program = _by_program(in_range)
+
     # Weekday (ISO: 1 = Monday)
     weekday_counts = dict(
         in_range.annotate(wd=ExtractIsoWeekDay("created_at", tzinfo=tz)).values("wd").annotate(n=Count("id")).values_list("wd", "n")
@@ -149,6 +198,7 @@ def build_analytics(range_key):
         "series": series,
         "status": status,
         "by_document": by_document,
+        "by_program": by_program,
         "by_weekday": by_weekday,
         "turnaround": turnaround,
         "by_category": by_category,

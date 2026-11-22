@@ -388,6 +388,10 @@ class RegistrarAnalyticsView(APIView):
         w.writerow(["Document", "Requests"])
         for row in data["by_document"]:
             w.writerow([row["label"], row["count"]])
+        w.writerow([])
+        w.writerow(["Course", "Requests", "Graduating", "Transferring"])
+        for row in data["by_program"]:
+            w.writerow([row["label"], row["count"], row["graduating"], row["transferring"]])
         response = HttpResponse(w.text(), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="cleartrack-summary-{range_key}-{data["end"]}.csv"'
         return response

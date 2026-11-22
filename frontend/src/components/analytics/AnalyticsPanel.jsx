@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useReducedMotion } from 'motion/react'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, Clock, Download, FileText, Minus, PieChart as PieIcon, Table2, Timer, TrendingUp, Users } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, Clock, Download, FileText, GraduationCap, Minus, PieChart as PieIcon, Table2, Timer, TrendingUp, Users } from 'lucide-react'
 import { downloadFile, fetchAnalytics } from '@/api/clearance'
 import { SegmentedControl } from '@/components/common/Controls'
 import LoadingButton from '@/components/common/LoadingButton'
@@ -18,7 +18,8 @@ import { cn } from '@/lib/utils'
  * Registrar analytics (lazy-loaded: the chart library only downloads when this panel shows).
  *
  * Layout: phones 1 column · tablet 2 · desktop 12-column grid
- *   KPIs → Requests over time (8) + Status (4) → Most requested (4) + Busiest day (4) + Turnaround (4) → Category
+ *   KPIs → Requests over time (8) + Status (4) → Most requested (4) + Busiest day (4) + Turnaround (4)
+ *   → Requests by course (12) → Category
  *
  * Honest charts:
  *   - sparse data → bars (a smooth curve would invent values between days that had nothing)
@@ -152,6 +153,10 @@ export default function AnalyticsPanel() {
             <Turnaround data={d.turnaround} />
           </ChartCard>
 
+          <ChartCard className="md:col-span-2 lg:col-span-12" title="Requests by course" description="Which courses send the most requests in this period" icon={GraduationCap} minHeight={false}>
+            <Courses data={d.by_program ?? []} animate={animate} asTable={asTable} />
+          </ChartCard>
+
           <ChartCard className="md:col-span-2 lg:col-span-12" title="Graduating vs transferring" description="Requests in this period" icon={Users} minHeight={false}>
             <CategorySplit data={d.by_category} />
           </ChartCard>
@@ -185,10 +190,16 @@ function ChartBox({ label, height = 240, children }) {
   )
 }
 
-/** Hidden for sighted users (screen readers read it); shown when "View as table" is on. */
+/**
+ * Hidden for sighted users (screen readers read it); shown when "View as table" is on.
+ * IMPORTANT: hide it with a WRAPPER <div className="sr-only">, never sr-only on the <table> itself.
+ * A table always grows to fit its longest text, so a "1px" sr-only table was really ~340px wide and
+ * stuck out past the right edge — on phones the whole page could then be swiped sideways (white
+ * strip) and the bottom nav sat in the wrong place. A plain div really does shrink to 1px.
+ */
 function DataTable({ caption, columns, rows, visible }) {
-  return (
-    <table className={cn('w-full text-left text-sm', visible ? '' : 'sr-only')}>
+  const table = (
+    <table className="w-full text-left text-sm">
       <caption className="sr-only">{caption}</caption>
       <thead className="text-xs font-bold tracking-wide text-slate uppercase">
         <tr>
@@ -212,6 +223,7 @@ function DataTable({ caption, columns, rows, visible }) {
       </tbody>
     </table>
   )
+  return visible ? table : <div className="sr-only">{table}</div>
 }
 
 function ChartTooltip({ active, payload, label, labelFormatter }) {
@@ -431,6 +443,74 @@ function Documents({ data, animate, asTable }) {
   )
 }
 
+/* ---------- Requests by course ---------- */
+
+/**
+ * One bar per course (the student's program from the roster), longest first.
+ * Each bar is split: navy = Graduating, gold = Transferring (same colors as the category bar),
+ * and the total is written at the end of the bar. The server sends the top 8 + "Other".
+ */
+function Courses({ data, animate, asTable }) {
+  const isPhone = !useMediaQuery('(min-width: 640px)')
+  if (!data.length) return <EmptyState compact icon={GraduationCap} title="No requests in this period" message="Try a longer date range." />
+  const table = (
+    <DataTable
+      caption="Requests by course"
+      columns={['Course', 'Requests', 'Graduating', 'Transferring']}
+      rows={data.map((r) => [r.label, r.count, r.graduating, r.transferring])}
+      visible={asTable}
+    />
+  )
+  if (asTable) return table
+  const top = data[0]
+  const labelWidth = isPhone ? 120 : 240
+  // "Bachelor of Science in Nursing" → "BS Nursing" so more of the name fits next to the bar
+  // gradEnd / transEnd: the total, stored on the piece that ends the bar (the other one is null)
+  const rows = data.map((r) => ({
+    ...r,
+    short: r.label.replace(/^Bachelor of Science in /i, 'BS ').replace(/^Bachelor of Arts in /i, 'AB '),
+    gradEnd: r.transferring ? null : r.count,
+    transEnd: r.transferring ? r.count : null,
+  }))
+  return (
+    <>
+      <p className="mb-3 text-sm text-slate">
+        Most requests: <strong className="text-navy">{top.label}</strong> ({top.count})
+      </p>
+      <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1">
+        <Legend color={C.navy} label="Graduating" />
+        <Legend color={C.gold} label="Transferring" />
+      </div>
+      <ChartBox label={`Requests by course: ${data.map((r) => `${r.label} ${r.count}`).join(', ')}.`} height={rows.length * 40 + 16}>
+        <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 36, left: 0, bottom: 0 }} barCategoryGap={12}>
+          <XAxis type="number" hide allowDecimals={false} />
+          <YAxis type="category" dataKey="short" width={labelWidth} tickLine={false} axisLine={false} tick={(props) => <DocTick {...props} width={labelWidth} />} />
+          <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--color-ocean-tint)' }} />
+          {/* The TOTAL is written after whichever piece ends the bar: the gold piece, or the navy
+              one when nobody from that course is transferring (a 0-width piece gets no label). */}
+          <Bar dataKey="graduating" name="Graduating" stackId="course" fill={C.navy} barSize={22} isAnimationActive={animate}>
+            <LabelList dataKey="gradEnd" content={TotalLabel} />
+          </Bar>
+          <Bar dataKey="transferring" name="Transferring" stackId="course" fill={C.gold} barSize={22} isAnimationActive={animate}>
+            <LabelList dataKey="transEnd" content={TotalLabel} />
+          </Bar>
+        </BarChart>
+      </ChartBox>
+      {table}
+    </>
+  )
+}
+
+/** Number drawn just to the right of a bar piece (x, y, width, height come from recharts). */
+function TotalLabel({ x, y, width, height, value }) {
+  if (value == null) return null
+  return (
+    <text x={Number(x) + Number(width) + 6} y={Number(y) + Number(height) / 2} dy={4} fontSize={12} fontWeight={700} fill="var(--color-navy)">
+      {value}
+    </text>
+  )
+}
+
 /* ---------- Busiest day ---------- */
 
 function Weekdays({ data, animate, asTable }) {
@@ -545,6 +625,7 @@ function AnalyticsSkeleton() {
       <Skeleton className="h-[22rem] rounded-2xl md:col-span-2 lg:col-span-4" />
       <Skeleton className="h-[22rem] rounded-2xl lg:col-span-4" />
       <Skeleton className="h-[22rem] rounded-2xl lg:col-span-4" />
+      <Skeleton className="h-72 rounded-2xl md:col-span-2 lg:col-span-12" />
     </div>
   )
 }
