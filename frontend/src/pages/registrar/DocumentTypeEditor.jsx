@@ -320,7 +320,7 @@ function BasicsStep({ doc, set, errors }) {
           />
         </div>
         <OptionsEditor id="dt-copies" label="Copy options" hint="e.g. Original, Certified true copy. Leave empty if there’s no choice." values={doc.copy_options} onChange={(copy_options) => set({ copy_options })} />
-        <TextField id="dt-max" type="number" inputMode="numeric" label="Maximum copies per request" min={1} max={50} value={doc.max_copies} onChange={(e) => set({ max_copies: e.target.value })} hint="1 = students aren’t asked how many copies." />
+        <TextField id="dt-max" type="number" inputMode="numeric" label="Maximum copies (of each copy type)" min={1} max={50} value={doc.max_copies} onChange={(e) => set({ max_copies: e.target.value })} hint="Students can tick one or more copy types. 1 = they aren’t asked how many copies." />
       </div>
     </SectionCard>
   )

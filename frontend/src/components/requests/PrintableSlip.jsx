@@ -1,5 +1,5 @@
 import { site } from '@/config/site'
-import { formatDate } from '@/lib/format'
+import { copySummary, formatDate } from '@/lib/format'
 
 /**
  * Print-only request slip (hidden on screen). The student prints it, gets each
@@ -42,7 +42,7 @@ export default function PrintableSlip({ request: r }) {
           </tr>
           <tr>
             <td className="py-1 align-top font-semibold">Documents</td>
-            <td>{r.documents.map((d) => [d.name, d.copy_option, d.copies > 1 ? `${d.copies} copies` : null].filter(Boolean).join(', ')).join('; ')}</td>
+            <td>{r.documents.map((d) => [d.name, copySummary(d.copy_choices ?? [], d.copies)].filter(Boolean).join(', ')).join('; ')}</td>
           </tr>
           {rows.map((row) => (
             <tr key={row.label}>

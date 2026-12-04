@@ -65,10 +65,14 @@ class RequestDocumentSerializer(serializers.ModelSerializer):
     version = serializers.SerializerMethodField()
     fee_amount = serializers.SerializerMethodField()
     claim_instructions = serializers.SerializerMethodField()
+    copy_choices = serializers.SerializerMethodField()
 
     class Meta:
         model = RequestDocument
-        fields = ("id", "document_type", "name", "copy_option", "copies", "icon", "version", "fee_amount", "claim_instructions")
+        fields = ("id", "document_type", "name", "copy_option", "copies", "copy_choices", "icon", "version", "fee_amount", "claim_instructions")
+
+    def get_copy_choices(self, obj):
+        return obj.copy_lines()  # old requests get a list built from copy_option/copies
 
     def get_icon(self, obj):
         return obj.snapshot.get("icon", "FileText")
@@ -140,10 +144,20 @@ class RequestDetailSerializer(RequestListSerializer):
 # --- Requests (write) -----------------------------------------------------------
 
 
+class CopyChoiceSerializer(serializers.Serializer):
+    """One copy type of a document, e.g. {"option": "Certified true copy", "copies": 2}."""
+
+    option = serializers.CharField(max_length=60)
+    copies = serializers.IntegerField(min_value=1, max_value=50, default=1)
+
+
 class ChosenDocumentSerializer(serializers.Serializer):
     document_type = serializers.IntegerField()
+    # Either ONE copy type (copy_option + copies, the old way) ...
     copy_option = serializers.CharField(required=False, allow_blank=True, default="", max_length=60)
     copies = serializers.IntegerField(required=False, default=1, min_value=1, max_value=50)
+    # ... or SEVERAL copy types of the same document (e.g. Original AND Certified true copy).
+    copy_choices = CopyChoiceSerializer(many=True, required=False)
 
 
 class RequestCreateSerializer(serializers.Serializer):

@@ -96,6 +96,45 @@ class WorkflowTests(TestCase):
         res = self.submit(self.graduating, grad_app(school_year="26-27"))  # regex
         self.assertIn("school_year", res.data["answers"])
 
+    def test_one_document_with_several_copy_types(self):
+        """Original AND Certified true copy of the same TOR, each with its own number of copies."""
+        DocumentType.objects.filter(slug="transcript-of-records").update(max_copies=3)
+        tor = doc_id("transcript-of-records")
+
+        def payload(choices):
+            body = doc_request()
+            body["documents"] = [{"document_type": tor, "copy_choices": choices}]
+            return body
+
+        res = self.submit(self.transferring, payload([
+            {"option": "Certified true copy", "copies": 2}, {"option": "Original", "copies": 1},
+        ]))
+        self.assertEqual(res.status_code, 201, res.data)
+        doc = res.data["documents"][0]
+        self.assertEqual(len(res.data["documents"]), 1)  # still ONE document row (checklist/fee unchanged)
+        # stored in the registrar's order, total copies = 3 (used for the fee)
+        self.assertEqual(doc["copy_choices"], [{"option": "Original", "copies": 1}, {"option": "Certified true copy", "copies": 2}])
+        self.assertEqual(doc["copies"], 3)
+        self.assertEqual(RequestDocument.objects.get(pk=doc["id"]).copy_summary(), "Original x1 + Certified true copy x2")
+
+        bad = [
+            [{"option": "Photocopy", "copies": 1}],                                          # not a copy type of TOR
+            [{"option": "Original", "copies": 1}, {"option": "Original", "copies": 2}],      # same type twice
+            [{"option": "Original", "copies": 4}],                                           # over max_copies (3)
+        ]
+        for choices in bad:
+            self.assertEqual(self.submit(self.graduating, {**payload(choices), "category": "GRADUATING"}).status_code, 400, choices)
+
+    def test_old_single_copy_type_requests_still_read_the_same(self):
+        res = self.submit(self.transferring, doc_request())  # old payload: copy_option + copies
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["documents"][0]["copy_choices"], [{"option": "Original", "copies": 1}])
+        legacy = RequestDocument.objects.get(pk=res.data["documents"][0]["id"])
+        RequestDocument.objects.filter(pk=legacy.pk).update(copy_choices=[], copy_option="Original", copies=2)  # a row saved before this feature
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.copy_lines(), [{"option": "Original", "copies": 2}])
+        self.assertEqual(legacy.copy_summary(), "Original x2")
+
     def test_same_documents_twice_is_409(self):
         self.assertEqual(self.submit(self.transferring, doc_request()).status_code, 201)
         self.assertEqual(self.submit(self.transferring, doc_request()).status_code, 409)

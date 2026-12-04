@@ -244,7 +244,11 @@ class RequestDocument(models.Model):
     document_type = models.ForeignKey(DocumentType, on_delete=models.PROTECT, related_name="request_documents")
     name = models.CharField(max_length=120)
     copy_option = models.CharField(max_length=60, blank=True)
-    copies = models.PositiveSmallIntegerField(default=1)
+    copies = models.PositiveSmallIntegerField(default=1, help_text="TOTAL copies (all copy types together).")
+    # A student may want more than one copy type of the same document, e.g. Original x1 AND
+    # Certified true copy x2. Each line is {"option": "Original", "copies": 1}.
+    # Old requests (before this field) have an empty list; copy_lines() rebuilds it from copy_option.
+    copy_choices = models.JSONField(default=list, blank=True)
     snapshot = models.JSONField(default=dict, help_text="Document type (fields, requirements, fee, version) at submit time.")
 
     class Meta:
@@ -252,6 +256,22 @@ class RequestDocument(models.Model):
 
     def __str__(self):
         return self.name
+
+    def copy_lines(self):
+        """The copy types asked for, always as a list of {option, copies} (works for old rows too)."""
+        if self.copy_choices:
+            return self.copy_choices
+        return [{"option": self.copy_option, "copies": self.copies}] if self.copy_option else []
+
+    def copy_summary(self):
+        """Short text for CSV/print, e.g. 'Original x1 + Certified true copy x2' or '2 copies'."""
+        lines = self.copy_lines()
+        if not lines:
+            return f"{self.copies} copies" if self.copies > 1 else ""
+        if len(lines) == 1:
+            line = lines[0]
+            return f"{line['option']} x{line['copies']}" if line["copies"] > 1 else line["option"]
+        return " + ".join(f"{line['option']} x{line['copies']}" for line in lines)
 
 
 class RequestItem(models.Model):

@@ -1,16 +1,17 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { Check, ChevronRight, Clock, Hash, Paperclip, PenLine } from 'lucide-react'
+import { Check, ChevronRight, Clock, Hash, Paperclip, PenLine,FileText } from 'lucide-react'
 import { ProgressBar } from '@/components/common/Page'
 import StatusBadge from '@/components/common/StatusBadge'
 import { STATUS } from '@/config/status'
 import { openUpload } from '@/api/clearance'
 import DocIcon from '@/components/common/DocIcon'
 import { useAuth } from '@/hooks/useAuth'
-import { formatDate, formatDateTime, formatMoney, timeAgo } from '@/lib/format'
+import { copySummary, formatDate, formatDateTime, formatMoney, timeAgo } from '@/lib/format'
 import { fadeUp, stagger } from '@/lib/motion'
 import { card } from '@/lib/styles'
 import { cn } from '@/lib/utils'
+
 
 /*
  * Pieces shared by the student and registrar screens:
@@ -131,7 +132,14 @@ const ITEM_ICON = { SIGNATURE: PenLine, ATTACHMENT: Paperclip, VALUE: Hash }
  * Checklist of requirements. Read-only for students.
  * Registrar passes `onToggle(item, checked)` + `editable` to get big tappable checkboxes.
  */
-export function Checklist({ items, editable = false, onToggle, pendingId, preview = false }) {
+export function Checklist({
+  items,
+  editable = false,
+  onToggle,
+  pendingId,
+  preview = false,
+  preparation = false,
+}) {
   // preview = a template (Checklists page): no "verified / not yet" line
   return (
     <ul className="divide-y divide-line">
@@ -140,16 +148,25 @@ export function Checklist({ items, editable = false, onToggle, pendingId, previe
         const busy = pendingId === item.id
         const content = (
           <>
-            <span
-              className={cn(
-                'mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg border-2 transition-colors duration-200',
-                item.is_complete ? 'border-approved bg-approved text-white' : 'border-input bg-white text-transparent',
-                busy && 'animate-pulse',
-              )}
-              aria-hidden
-            >
-              <Check className="size-4" strokeWidth={3} />
-            </span>
+            {preparation ? (
+              <span
+                className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-slate"
+                aria-hidden
+              >
+                <FileText className="size-4" />
+              </span>
+            ) : (
+              <span
+                className={cn(
+                  'mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg border-2 transition-colors duration-200',
+                  item.is_complete ? 'border-approved bg-approved text-white' : 'border-input bg-white text-transparent',
+                  busy && 'animate-pulse',
+                )}
+                aria-hidden
+              >
+                <Check className="size-4" strokeWidth={3} />
+              </span>
+            )}
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className={cn('font-semibold', item.is_complete ? 'text-navy' : 'text-ink')}>{item.label}</span>
@@ -276,7 +293,7 @@ export function RequestDocumentsList({ documents }) {
             <span className="min-w-0 flex-1">
               <span className="block font-semibold text-navy">{d.name}</span>
               <span className="block text-sm text-slate">
-                {[d.copy_option, d.copies > 1 ? `${d.copies} copies` : null, d.fee_amount ? `Fee ${formatMoney(d.fee_amount)}` : null].filter(Boolean).join(' · ') || '1 copy'}
+                {[copySummary(d.copy_choices ?? [], d.copies), d.fee_amount ? `Fee ${formatMoney(d.fee_amount)} each` : null].filter(Boolean).join(' · ') || '1 copy'}
               </span>
               {d.claim_instructions && <span className="mt-1 block text-sm text-slate">{d.claim_instructions}</span>}
             </span>

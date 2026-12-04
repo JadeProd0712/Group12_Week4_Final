@@ -324,7 +324,7 @@ class RegistrarExportView(APIView):
         for r in qs:
             writer.writerow([
                 r.reference, r.student.student_id, r.student.full_name, r.student.program, r.get_category_display(),
-                "; ".join(f"{d.name} ({d.copy_option}, x{d.copies})" if d.copy_option else d.name for d in r.documents.all()),
+                "; ".join(f"{d.name} ({d.copy_summary()})" if d.copy_summary() else d.name for d in r.documents.all()),
                 r.get_status_display(), timezone.localtime(r.created_at).strftime("%Y-%m-%d %H:%M"),
                 timezone.localtime(r.closed_at).strftime("%Y-%m-%d %H:%M") if r.closed_at else "",
                 r.claim_date or "", r.or_number, r.amount if r.amount is not None else "", r.decision_reason,

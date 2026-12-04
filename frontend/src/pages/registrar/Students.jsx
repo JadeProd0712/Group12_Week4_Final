@@ -168,7 +168,7 @@ export default function Students() {
                           <Avatar name={st.full_name} className="size-9 text-xs" />
                           <div className="min-w-0">
                             <Link to={`/registrar/students/${st.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-navy hover:underline">
-                              {st.full_name}
+                              {[st.last_name, st.first_name].filter(Boolean).join(', ') || st.full_name}
                             </Link>
                             <p className="truncate text-slate">
                               {st.student_id} · {st.email}
@@ -196,7 +196,9 @@ export default function Students() {
                   <Link to={`/registrar/students/${st.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar name={st.full_name} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-bold text-navy">{st.full_name}</p>
+                      <p className="truncate font-bold text-navy">
+                        {[st.last_name, st.first_name].filter(Boolean).join(', ') || st.full_name}
+                      </p>
                       <p className="truncate text-sm text-slate">{st.student_id}</p>
                       <StatusBadge account={st.account_status} className="mt-1.5" />
                     </div>

@@ -35,7 +35,7 @@ class DocumentTypeAdmin(admin.ModelAdmin):
 class DocumentInline(admin.TabularInline):
     model = RequestDocument
     extra = 0
-    readonly_fields = ("document_type", "name", "copy_option", "copies")
+    readonly_fields = ("document_type", "name", "copy_option", "copies", "copy_choices")
     exclude = ("snapshot",)
 
 

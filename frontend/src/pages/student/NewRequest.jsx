@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, ClipboardCheck, Info, Minus, Plus, Send } from 'lucide-react'
 import { createRequest, fetchStudentDocumentTypes } from '@/api/clearance'
 import { SearchBar, SegmentedControl } from '@/components/common/Controls'
-import { FieldError, SelectField, TextArea } from '@/components/common/FormField'
+import { FieldError, TextArea } from '@/components/common/FormField'
 import LoadingButton from '@/components/common/LoadingButton'
 import { Page, PageHeader, SectionCard } from '@/components/common/Page'
 import Skeleton from '@/components/common/Skeleton'
@@ -16,7 +16,7 @@ import DocIcon from '@/components/common/DocIcon'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { describeError } from '@/lib/errors'
-import { formatMoney } from '@/lib/format'
+import { copySummary, formatMoney } from '@/lib/format'
 import { ease } from '@/lib/motion'
 import { btn, card } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -63,7 +63,9 @@ export default function NewRequest() {
   const [step, setStep] = useState(0)
   const [direction, setDirection] = useState(1)
   const [category, setCategory] = useState(user.category === 'TRANSFERRING' ? 'TRANSFERRING' : 'GRADUATING')
-  const [chosen, setChosen] = useState({}) // { [docId]: { copy_option, copies } }
+  // { [docId]: { lines: [{ option: 'Original', copies: 1 }, { option: 'Certified true copy', copies: 2 }] } }
+  // One line per copy type the student ticked (a document without copy types has one line with option '').
+  const [chosen, setChosen] = useState({})
   const [answers, setAnswers] = useState({})
   const [note, setNote] = useState('')
   const [errors, setErrors] = useState({})
@@ -75,7 +77,8 @@ export default function NewRequest() {
   const selected = all.filter((d) => chosen[d.id])
   const fields = useMemo(() => mergeFields(selected), [selected])
   const requirements = useMemo(() => mergeRequirements(selected), [selected])
-  const fee = selected.reduce((sum, d) => sum + (d.fee_amount ? Number(d.fee_amount) * (chosen[d.id]?.copies ?? 1) : 0), 0)
+  const totalCopies = (id) => (chosen[id]?.lines ?? []).reduce((n, l) => n + l.copies, 0) || 1
+  const fee = selected.reduce((sum, d) => sum + (d.fee_amount ? Number(d.fee_amount) * totalCopies(d.id) : 0), 0)
   const shown = all.filter((d) => !search || d.name.toLowerCase().includes(search.toLowerCase()))
 
   const submit = useMutation({
@@ -117,7 +120,7 @@ export default function NewRequest() {
     setChosen((prev) => {
       const next = { ...prev }
       if (next[d.id]) delete next[d.id]
-      else next[d.id] = { copy_option: d.copy_options[0] ?? '', copies: 1 }
+      else next[d.id] = { lines: [{ option: d.copy_options[0] ?? '', copies: 1 }] } // first copy type ticked
       return next
     })
   }
@@ -142,7 +145,12 @@ export default function NewRequest() {
     if (submit.isPending) return // double-tap guard (the button is disabled too)
     submit.mutate({
       category,
-      documents: selected.map((d) => ({ document_type: d.id, copy_option: chosen[d.id].copy_option, copies: chosen[d.id].copies })),
+      // Documents with copy types send every ticked type; others just send how many copies.
+      documents: selected.map((d) =>
+        d.copy_options.length
+          ? { document_type: d.id, copy_choices: chosen[d.id].lines }
+          : { document_type: d.id, copies: chosen[d.id].lines[0].copies },
+      ),
       answers: answersForSubmit(fields, answers),
       student_note: note,
     })
@@ -201,7 +209,7 @@ export default function NewRequest() {
               ) : (
                 <ul className="space-y-3" aria-label="Documents">
                   {shown.map((d) => (
-                    <DocumentTile key={d.id} doc={d} choice={chosen[d.id]} onToggle={() => toggle(d)} onChoice={(patch) => setChosen((p) => ({ ...p, [d.id]: { ...p[d.id], ...patch } }))} />
+                    <DocumentTile key={d.id} doc={d} choice={chosen[d.id]} onToggle={() => toggle(d)} onLines={(lines) => setChosen((p) => ({ ...p, [d.id]: { lines } }))} />
                   ))}
                 </ul>
               )}
@@ -229,7 +237,11 @@ export default function NewRequest() {
           {step === 2 && (
             <SectionCard title="What to prepare" description="Get these on paper, then bring them to the Registrar’s Office." icon={ClipboardCheck}>
               {requirements.length ? (
-                <Checklist items={requirements.map((r) => ({ ...r, is_complete: false }))} preview />
+                <Checklist
+                  items={requirements.map((r) => ({ ...r, is_complete: false }))}
+                  preview
+                  preparation
+                />
               ) : (
                 <p className="text-sm text-slate">Nothing extra to prepare for these documents.</p>
               )}
@@ -264,7 +276,7 @@ export default function NewRequest() {
                           {selected.map((d) => (
                             <li key={d.id}>
                               <strong className="text-navy">{d.name}</strong>
-                              {[chosen[d.id].copy_option, chosen[d.id].copies > 1 ? `${chosen[d.id].copies} copies` : null].filter(Boolean).map((t) => ` · ${t}`)}
+                              {[copySummary(chosen[d.id].lines.filter((l) => l.option), totalCopies(d.id))].filter(Boolean).map((t) => ` · ${t}`)}
                             </li>
                           ))}
                         </ul>
@@ -316,8 +328,8 @@ function displayAnswer(field, value) {
   return value === undefined || value === null ? '' : String(value)
 }
 
-/** A selectable document card. When selected, it shows copy type and number of copies. */
-function DocumentTile({ doc, choice, onToggle, onChoice }) {
+/** A selectable document card. When selected, it shows the copy types (one or more) and number of copies. */
+function DocumentTile({ doc, choice, onToggle, onLines }) {
   const selected = Boolean(choice)
   const required = doc.requirements.filter((r) => r.required).length
   return (
@@ -338,30 +350,68 @@ function DocumentTile({ doc, choice, onToggle, onChoice }) {
           <Check className={cn('size-4', selected ? 'opacity-100' : 'opacity-0')} strokeWidth={3} />
         </span>
       </label>
-      {selected && (doc.copy_options.length > 1 || doc.max_copies > 1) && (
-        <div className="grid grid-cols-1 gap-4 border-t border-line bg-surface/60 p-4 sm:grid-cols-2">
-          {doc.copy_options.length > 1 && (
-            <SelectField id={`copy-${doc.id}`} label="Copy type" value={choice.copy_option} onChange={(e) => onChoice({ copy_option: e.target.value })} options={doc.copy_options.map((o) => ({ value: o, label: o }))} />
+      {selected && doc.copy_options.length > 1 && (
+        // Several copy types: tick one OR MORE (e.g. Original and Certified true copy), each with its own count.
+        <fieldset className="border-t border-line bg-surface/60 p-4">
+          <legend className="sr-only">Copy type for {doc.name}</legend>
+          <p className="text-sm font-semibold text-ink" aria-hidden>Copy type</p>
+          <p className="text-xs text-slate">Choose one or more.{doc.max_copies > 1 ? ` Up to ${doc.max_copies} copies of each.` : ''}</p>
+          <ul className="mt-2 space-y-2">
+            {doc.copy_options.map((option) => {
+              const line = choice.lines.find((l) => l.option === option)
+              const onlyOne = Boolean(line) && choice.lines.length === 1 // at least one copy type must stay ticked
+              const toggleOption = () => {
+                if (line) onLines(choice.lines.filter((l) => l.option !== option))
+                // keep the registrar's order of copy types
+                else onLines(doc.copy_options.filter((o) => o === option || choice.lines.some((l) => l.option === o)).map((o) => choice.lines.find((l) => l.option === o) ?? { option: o, copies: 1 }))
+              }
+              return (
+                <li key={option} className={cn('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-white p-2 pl-3', line ? 'border-ocean' : 'border-line')}>
+                  <label className={cn('flex min-h-11 min-w-0 flex-1 items-center gap-3', onlyOne ? 'cursor-default' : 'cursor-pointer')}>
+                    <input type="checkbox" className="size-5 shrink-0 accent-ocean" checked={Boolean(line)} disabled={onlyOne} onChange={toggleOption} aria-describedby={onlyOne ? `copy-hint-${doc.id}` : undefined} />
+                    <span className="min-w-0 font-semibold text-navy">{option}</span>
+                  </label>
+                  {line && doc.max_copies > 1 && (
+                    <CopyStepper label={option} value={line.copies} max={doc.max_copies} onChange={(copies) => onLines(choice.lines.map((l) => (l.option === option ? { ...l, copies } : l)))} />
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {choice.lines.length === 1 && (
+            <p id={`copy-hint-${doc.id}`} className="mt-2 text-xs text-slate">
+              At least one copy type is needed. To remove this document, untick it above.
+            </p>
           )}
-          {doc.max_copies > 1 && (
-            <div>
-              <p className="text-sm font-semibold text-ink">Number of copies</p>
-              <div className="mt-2 flex h-12 w-fit items-center rounded-xl border border-line bg-white">
-                <button type="button" className="grid size-12 place-items-center rounded-l-xl text-navy hover:bg-surface disabled:opacity-40" onClick={() => onChoice({ copies: choice.copies - 1 })} disabled={choice.copies <= 1} aria-label="Fewer copies">
-                  <Minus className="size-4" aria-hidden />
-                </button>
-                <span className="w-12 text-center font-bold text-navy tabular-nums" aria-live="polite">
-                  {choice.copies}
-                </span>
-                <button type="button" className="grid size-12 place-items-center rounded-r-xl text-navy hover:bg-surface disabled:opacity-40" onClick={() => onChoice({ copies: choice.copies + 1 })} disabled={choice.copies >= doc.max_copies} aria-label="More copies">
-                  <Plus className="size-4" aria-hidden />
-                </button>
-              </div>
-            </div>
-          )}
+        </fieldset>
+      )}
+      {selected && doc.copy_options.length <= 1 && doc.max_copies > 1 && (
+        // One (or no) copy type: just ask how many copies.
+        <div className="border-t border-line bg-surface/60 p-4">
+          <p className="text-sm font-semibold text-ink">Number of copies{doc.copy_options[0] ? ` (${doc.copy_options[0]})` : ''}</p>
+          <div className="mt-2">
+            <CopyStepper label={doc.name} value={choice.lines[0].copies} max={doc.max_copies} onChange={(copies) => onLines([{ ...choice.lines[0], copies }])} />
+          </div>
         </div>
       )}
     </li>
+  )
+}
+
+/** − 2 + counter for the number of copies (48px buttons). */
+function CopyStepper({ label, value, max, onChange }) {
+  return (
+    <div className="flex h-12 w-fit shrink-0 items-center rounded-xl border border-line bg-white">
+      <button type="button" className="grid size-12 place-items-center rounded-l-xl text-navy hover:bg-surface disabled:opacity-40" onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label={`Fewer copies of ${label}`}>
+        <Minus className="size-4" aria-hidden />
+      </button>
+      <span className="w-10 text-center font-bold text-navy tabular-nums" aria-live="polite" aria-label={`${value} ${value === 1 ? 'copy' : 'copies'} of ${label}`}>
+        {value}
+      </span>
+      <button type="button" className="grid size-12 place-items-center rounded-r-xl text-navy hover:bg-surface disabled:opacity-40" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={`More copies of ${label}`}>
+        <Plus className="size-4" aria-hidden />
+      </button>
+    </div>
   )
 }
 

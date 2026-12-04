@@ -54,3 +54,16 @@ export function todayISO() {
   const pad = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
+
+/**
+ * Copy types of one requested document as short text.
+ *   [{option:'Original', copies:1}]                       → 'Original'
+ *   [{option:'Original', copies:2}]                       → 'Original · 2 copies'
+ *   [{option:'Original', copies:1}, {option:'CTC', copies:2}] → 'Original ×1 + CTC ×2'
+ *   [] (document without copy types), copies 3              → '3 copies'
+ */
+export function copySummary(lines = [], copies = 1) {
+  if (!lines.length) return copies > 1 ? `${copies} copies` : ''
+  if (lines.length === 1) return [lines[0].option, lines[0].copies > 1 ? `${lines[0].copies} copies` : null].filter(Boolean).join(' · ')
+  return lines.map((l) => `${l.option} ×${l.copies}`).join(' + ')
+}

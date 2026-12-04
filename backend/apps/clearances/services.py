@@ -92,11 +92,43 @@ def build_items(request_obj, requirements):
 
 
 @transaction.atomic
+def _copy_lines(doc, chosen):
+    """
+    Which copy types (and how many of each) the student wants for ONE document.
+    Returns [{"option": "Original", "copies": 1}, ...] in the registrar's order, or [] when the
+    document has no copy types. Accepts the new `copy_choices` list or the old copy_option + copies.
+    The maximum (doc.max_copies) applies to EACH copy type.
+    """
+    options_ = doc.copy_options or []
+    most = max(1, doc.max_copies)
+    if not options_:
+        copies = int(chosen.get("copies") or 1)
+        if copies < 1 or copies > most:
+            raise WorkflowError(f"{doc.name}: choose 1 to {most} copies.", field="documents")
+        return []
+    wanted = chosen.get("copy_choices")
+    if not wanted:  # old way: one copy type
+        wanted = [{"option": chosen.get("copy_option") or options_[0], "copies": chosen.get("copies") or 1}]
+    by_option = {}
+    for line in wanted:
+        option, copies = line.get("option"), int(line.get("copies") or 1)
+        if option not in options_:
+            raise WorkflowError(f"Choose a valid copy type for {doc.name}.", field="documents")
+        if option in by_option:
+            raise WorkflowError(f"{doc.name}: each copy type can be chosen only once.", field="documents")
+        if copies < 1 or copies > most:
+            raise WorkflowError(f"{doc.name}: choose 1 to {most} copies of each copy type.", field="documents")
+        by_option[option] = copies
+    return [{"option": o, "copies": by_option[o]} for o in options_ if o in by_option]
+
+
 def create_request(student, data):
     """
     data = {
       category: GRADUATING | TRANSFERRING   (optional; roster value is the default)
       documents: [{document_type: id, copy_option: "Original", copies: 1}, ...]   (one or more)
+             or [{document_type: id, copy_choices: [{option: "Original", copies: 1},
+                                                     {option: "Certified true copy", copies: 2}]}]
       answers: {field key: value}, student_note: ""
     }
     Takes a SNAPSHOT of every chosen document, merges fields + requirements, validates the answers.
@@ -122,16 +154,12 @@ def create_request(student, data):
         doc = types.get(c["document_type"])
         if doc is None or not doc.allows(category):
             raise WorkflowError("One of the chosen documents isn't available for you anymore.", field="documents")
-        options_ = doc.copy_options or []
-        copy_option = c.get("copy_option") or (options_[0] if options_ else "")
-        if options_ and copy_option not in options_:
-            raise WorkflowError(f"Choose a valid copy type for {doc.name}.", field="documents")
-        copies = int(c.get("copies") or 1)
-        if copies < 1 or copies > max(1, doc.max_copies):
-            raise WorkflowError(f"{doc.name}: choose 1 to {max(1, doc.max_copies)} copies.", field="documents")
-        rows.append((doc, copy_option, copies, docs_logic.snapshot_of(doc)))
+        lines = _copy_lines(doc, c)
+        copies = sum(line["copies"] for line in lines) if lines else int(c.get("copies") or 1)
+        copy_option = lines[0]["option"] if lines else ""
+        rows.append((doc, copy_option, copies, lines, docs_logic.snapshot_of(doc)))
 
-    snapshots = [r[3] for r in rows]
+    snapshots = [r[4] for r in rows]
     fields = docs_logic.merge_fields(snapshots, category)
     answers, errors = docs_logic.validate_answers(fields, data.get("answers"), student)
     if errors:
@@ -150,8 +178,11 @@ def create_request(student, data):
         student=student, category=category, title=" + ".join(r[0].name for r in rows)[:255],
         form_snapshot=fields, answers=answers, student_note=data.get("student_note", ""),
     )
-    for doc, copy_option, copies, snap in rows:
-        RequestDocument.objects.create(request=req, document_type=doc, name=doc.name, copy_option=copy_option, copies=copies, snapshot=snap)
+    for doc, copy_option, copies, lines, snap in rows:
+        RequestDocument.objects.create(
+            request=req, document_type=doc, name=doc.name, copy_option=copy_option, copies=copies,
+            copy_choices=lines, snapshot=snap,
+        )
     build_items(req, docs_logic.merge_requirements(snapshots, category))
     # attach uploaded files to this request (so registrars can open them)
     upload_ids = [v["upload_id"] for v in answers.values() if isinstance(v, dict) and "upload_id" in v]
