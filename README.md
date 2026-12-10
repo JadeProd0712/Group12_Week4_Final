@@ -1,108 +1,197 @@
-# ClearTrack — Student Clearance Portal
+# 1. PROJECT FOLDER STRUCTURE
 
-A web app where graduating and transferring students submit their clearance / document
-requests online and track the status in real time. Signatures are still collected on the
-paper form; the Registrar receives it, ticks each checklist item, and approves, returns or
-rejects the request, then marks it ready for claim and claimed.
+The project folder is named `Paperless Clearance`. Open this folder in Visual Studio Code.
 
-**Stack:** React + Vite + Tailwind CSS v4 + shadcn/ui · Django + Django REST Framework + JWT · SQLite (dev)
+# 2. BACKEND SETUP AND INSTALLATION
 
-## Run ClearTrack locally
+### Step 1: Open the project in Visual Studio Code
 
-You need Python, Node.js (with npm), and PowerShell. Open two terminals in the project
-folder (`Paperless Clearance`). The first setup installs dependencies and creates a local
-SQLite database; later runs can skip the install and migration commands.
+Open Visual Studio Code and select **File → Open Folder**. Choose the `Paperless Clearance` project folder.
 
-1. **Set up the backend** (first terminal):
-   ```powershell
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
-   cd backend
-   pip install -r requirements.txt
-   python manage.py migrate
-   python manage.py seed_demo
-   ```
-   `seed_demo` creates sample student and registrar accounts and requests in the local
-   database. It only works with `DEBUG=True` and the local SQLite database.
+### Step 2: Open the terminal and create a Python virtual environment
 
-2. **Start the backend** in that same terminal:
-   ```powershell
-   python manage.py runserver
-   ```
-   The API runs at http://localhost:8000. You can check it at
-   http://localhost:8000/api/health/.
+In VS Code, open the terminal:
 
-3. **Set up and start the frontend** (second terminal, opened in the project folder):
-   ```powershell
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   Open the address printed by Vite, normally http://localhost:5173.
+**Terminal → New Terminal**
 
-4. **Sign in to try the demo** at http://localhost:5173/login:
-   Admin Account
-   - Registrar: `redota.jadecarlo.dll@gmail.com`
-   - Password for demo accounts: `Admin@12345`
-   - Student: `023A-99997` (Ana Reyes) Account not Activated that need to be activate in the landing page and it will send an email to this user to create their own password but to send an email login to admin first and edit its email to have a real email account to send 
-   - Student: `023A-99997` (Juan Dela Cruz) that is already Activated and has a demo documents request
-   - Password for demo accounts: `Stud12345`
+Make sure the terminal is in the main project directory:
 
-5. **Stop the app** when finished by pressing `Ctrl+C` in each terminal. Your local
-   database is `backend\db.sqlite3`. To start again, run `python manage.py runserver`
-   in the backend terminal and `npm run dev` in the frontend terminal; don't repeat
-   the first-time setup.
-
-> Demo accounts and their password are for local development only. Never use them in
-> production. For real accounts, the Registrar adds students in the system because the student has already STUDENT-ID they just need to have a real email to send the email to activate or change password.
-
-## Optional: create a Registrar account yourself the user can delete the database and input the command python manage.py migrate in the terminal to create a new or clean database and type python createsuperuser to create a new admin account
-
-Instead of using the demo Registrar, create a superuser after backend migrations:
 ```powershell
-cd backend
-python manage.py createsuperuser
+Paperless Clearance>
 ```
 
-This account has the Registrar role and can also access Django admin at
-http://localhost:8000/admin/.
+Create the virtual environment:
 
-## Email (activation, password reset, "password changed")
+```powershell
+python -m venv venv
+```
 
-Without settings, emails are **printed in the backend terminal** (copy the link from there).
+### Step 3: Activate the virtual environment
 
-To send real emails with **Brevo**:
+While still in the `Paperless Clearance` directory, run:
 
-1. Create a free account at brevo.com.
-2. **Senders, domains & dedicated IPs → Senders**: add and verify the address the emails come from.
-3. **SMTP & API → API keys**: create a key.
-4. In `backend/.env` (never commit this file). Either naming style works:
-   ```
-   BREVO_HTTP_API_KEY=xkeysib-...          (or BREVO_API_KEY=...)
-   BREVO_SENDER_EMAIL=you@example.com      (or EMAIL_FROM=ClearTrack <you@example.com>)
-   BREVO_SENDER_NAME=ClearTrack
-   ```
-   Use the **v3 API key** (starts with `xkeysib-`), not the SMTP key (`xsmtpsib-`).
-5. **Restart the Django server** (it reads .env only when it starts), then test:
-   `python manage.py send_test_email you@example.com`
-6. If an email can't be sent, students still see the same "check your email" notice (so nobody can
-   learn which Student IDs exist); the failure is written to the server log. The registrar's
-   "Send link" button shows a clear error instead. Sending times out after ~10 seconds.
+```powershell
+.\venv\Scripts\Activate.ps1
+```
 
-Notes:
-- The free Brevo plan has a daily sending limit (about 300 emails/day at the time of writing). That is
-  plenty for a demo.
-- A free `@gmail.com` sender often lands in spam. For real use, send from the school's own domain
-  and add Brevo's **SPF and DKIM** records to that domain's DNS (Brevo shows the exact records).
+If PowerShell prevents activation, run:
 
-## Profile pictures
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
 
-Uploads are saved in `backend/media/avatars/` and served by Django only while `DEBUG=True`.
-For production, serve `/media/` from the web server or cloud storage.
+Then activate the environment again:
 
-## Deploying
+```powershell
+.\venv\Scripts\Activate.ps1
+```
 
-See **docs/DEPLOYMENT.md** (Render + Supabase, `render.yaml`). Health check: `GET /api/health/`
-(runs a real database query). Keep-alive: `.github/workflows/keep-alive.yml` pings it every 10 minutes
-(GitHub may pause scheduled workflows after ~60 days without activity; a free UptimeRobot or
-cron-job.org monitor on the same URL is a good backup).
+Once activated, `(venv)` should appear at the beginning of the terminal line.
+
+### Step 4: Navigate to the backend folder
+
+```powershell
+cd backend
+```
+
+### Step 5: Install the backend requirements
+
+```powershell
+pip install -r requirements.txt
+```
+
+Wait until the installation is complete.
+
+### Step 6: Apply database migrations
+
+```powershell
+python manage.py migrate
+```
+
+**Important:** The project already includes a working SQLite database (`db.sqlite3`) with demonstration accounts and sample records. Do not delete, reset, or replace this database.
+
+### Step 7: Start the backend server
+
+```powershell
+python manage.py runserver
+```
+
+The backend server should now be running at:
+
+`http://localhost:8000`
+
+Keep this terminal open while using the application.
+
+# 3. FRONTEND SETUP AND INSTALLATION
+
+### Step 1: Open a second terminal
+
+In Visual Studio Code, select:
+
+**Terminal → New Terminal**
+
+Make sure the new terminal starts in the main `Paperless Clearance` project directory, not inside the backend folder.
+
+### Step 2: Navigate to the frontend folder
+
+```powershell
+cd frontend
+```
+
+### Step 3: Install frontend dependencies
+
+```powershell
+npm install
+```
+
+Wait until the installation is complete.
+
+### Step 4: Start the frontend development server
+
+```powershell
+npm run dev
+```
+
+The frontend should now be running at:
+
+`http://localhost:5173`
+
+Keep this terminal open as well.
+
+# 4. ACCESSING THE APPLICATION
+
+Once both the backend and frontend servers are running, open your browser and visit:
+
+**Application Login:**  
+`http://localhost:5173/login`
+
+You can now log in using the demonstration accounts below.
+
+# 5. DEMONSTRATION ACCOUNT CREDENTIALS
+
+### Registrar Account
+
+| Field | Credentials |
+|---|---|
+| Role | Registrar |
+| Email | redota.jadecarlo.dll@gmail.com |
+| Password | Admin@12345 |
+
+### Student Accounts
+
+| Student | Student ID | Password | Account Status |
+|---|---|---|---|
+| Ana Reyes | 023A-99997 | Stud12345 | Not yet activated |
+| Juan Dela Cruz | Use the Student ID registered in the database | Stud12345 | Activated |
+
+**Note:** Ana Reyes requires account activation before she can log in. Juan Dela Cruz is the activated student demonstration account.
+
+# 6. EMAIL CONFIGURATION (OPTIONAL)
+
+The application uses console email output by default during local development. Activation links and other email messages can be viewed in the backend terminal.
+
+An external email service can be configured if actual email delivery is needed. This is optional for testing the application.
+
+# 7. STOPPING THE APPLICATION
+
+To stop the application, go to each terminal running a development server and press:
+
+```powershell
+Ctrl + C
+```
+
+# 8. STARTING THE APPLICATION AGAIN
+
+After the initial installation, you do not need to install the dependencies or apply migrations again.
+
+### Terminal 1: Backend
+
+Open a terminal in the main `Paperless Clearance` folder and run:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+cd backend
+python manage.py runserver
+```
+
+### Terminal 2: Frontend
+
+Open another terminal in the main `Paperless Clearance` folder and run:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open the application again:
+
+`http://localhost:5173/login`
+
+# 9. TROUBLESHOOTING
+
+- **Python is not recognized:** Make sure Python is installed and available in the system PATH.
+- **Virtual environment activation is blocked:** Run the PowerShell execution policy command in Step 3, then activate the environment again.
+- **Backend requirements are missing:** Make sure the virtual environment is activated before running `pip install -r requirements.txt`.
+- **Frontend dependencies are missing:** Open the frontend terminal and run `npm install`.
+- **Application cannot connect to the backend:** Make sure the backend server is running in the first terminal.
+- **Application cannot be accessed:** Make sure the frontend server is running in the second terminal and use `http://localhost:5173/login`.
