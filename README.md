@@ -142,7 +142,7 @@ You can now log in using the demonstration accounts below.
 | Student | Student ID | Password | Account Status |
 |---|---|---|---|
 | Ana Reyes | 023A-99997 | Stud12345 | Not yet activated |
-| Juan Dela Cruz | Use the Student ID registered in the database | Stud12345 | Activated |
+| Juan Dela Cruz | 023A-99999 | Stud12345 | Activated |
 
 **Note:** Ana Reyes requires account activation before she can log in. Juan Dela Cruz is the activated student demonstration account.
 
