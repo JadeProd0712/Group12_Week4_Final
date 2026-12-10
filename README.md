@@ -17,7 +17,7 @@ In VS Code, open the terminal:
 Make sure the terminal is in the main project directory:
 
 ```powershell or cmd
-CLEARTRACK>
+Group12_Week4_Final>
 ```
 
 Create the virtual environment:
