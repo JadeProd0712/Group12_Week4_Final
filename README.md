@@ -16,8 +16,8 @@ In VS Code, open the terminal:
 
 Make sure the terminal is in the main project directory:
 
-```powershell
-Paperless Clearance>
+```powershell or cmd
+CLEARTRACK>
 ```
 
 Create the virtual environment:
