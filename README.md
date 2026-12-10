@@ -7,32 +7,65 @@ rejects the request, then marks it ready for claim and claimed.
 
 **Stack:** React + Vite + Tailwind CSS v4 + shadcn/ui · Django + Django REST Framework + JWT · SQLite (dev)
 
-## First-time setup
+## Run ClearTrack locally
 
+You need Python, Node.js (with npm), and PowerShell. Open two terminals in the project
+folder (`Paperless Clearance`). The first setup installs dependencies and creates a local
+SQLite database; later runs can skip the install and migration commands.
+
+1. **Set up the backend** (first terminal):
+   ```powershell
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+   cd backend
+   pip install -r requirements.txt
+   python manage.py migrate
+   python manage.py seed_demo
+   ```
+   `seed_demo` creates sample student and registrar accounts and requests in the local
+   database. It only works with `DEBUG=True` and the local SQLite database.
+
+2. **Start the backend** in that same terminal:
+   ```powershell
+   python manage.py runserver
+   ```
+   The API runs at http://localhost:8000. You can check it at
+   http://localhost:8000/api/health/.
+
+3. **Set up and start the frontend** (second terminal, opened in the project folder):
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Open the address printed by Vite, normally http://localhost:5173.
+
+4. **Sign in to try the demo** at http://localhost:5173/login:
+   Admin Account
+   - Registrar: `redota.jadecarlo.dll@gmail.com`
+   - Password for demo accounts: `Admin@12345`
+   - Student: `023A-99997` (Ana Reyes) Account not Activated that need to be activate in the landing page and it will send an email to this user to create their own password but to send an email login to admin first and edit its email to have a real email account to send 
+   - Student: `023A-99997` (Juan Dela Cruz) that is already Activated and has a demo documents request
+   - Password for demo accounts: `Stud12345`
+
+5. **Stop the app** when finished by pressing `Ctrl+C` in each terminal. Your local
+   database is `backend\db.sqlite3`. To start again, run `python manage.py runserver`
+   in the backend terminal and `npm run dev` in the frontend terminal; don't repeat
+   the first-time setup.
+
+> Demo accounts and their password are for local development only. Never use them in
+> production. For real accounts, the Registrar adds students in the system because the student has already STUDENT-ID they just need to have a real email to send the email to activate or change password.
+
+## Optional: create a Registrar account yourself the user can delete the database and input the command python manage.py migrate in the terminal to create a new or clean database and type python createsuperuser to create a new admin account
+
+Instead of using the demo Registrar, create a superuser after backend migrations:
 ```powershell
-# Backend
-python -m venv venv
-.\venv\Scripts\activate
 cd backend
-pip install -r requirements.txt
-copy .env.example .env          # then put a real SECRET_KEY in .env
-python manage.py migrate
-python manage.py createsuperuser   # this account becomes a Registrar (and can open /admin/)
-
-# Frontend (new terminal)
-cd frontend
-npm install
-copy .env.example .env
+python manage.py createsuperuser
 ```
 
-## Run
-
-| Terminal | Commands | URL |
-|---|---|---|
-| Backend | `cd backend` → `..\venv\Scripts\activate` → `python manage.py runserver` | http://localhost:8000 |
-| Frontend | `cd frontend` → `npm run dev` | http://localhost:5173 |
-
-Health check: http://localhost:8000/api/health/ → `{"status": "ok"}`
+This account has the Registrar role and can also access Django admin at
+http://localhost:8000/admin/.
 
 ## Email (activation, password reset, "password changed")
 
